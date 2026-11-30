@@ -23,7 +23,7 @@ GHOST-IA-GN/
 ## Rôle des modules
 
 - `app.py` : point d'entrée utilisé par Render.
-- `ghost/config.py` : configuration générale.
+- `ghost/config.py` : configuration générale, modèle et paramètres.
 - `ghost/engine.py` : connexion au modèle et génération des réponses.
 - `ghost/web.py` : interface de conversation.
 - `tests/` : premiers tests automatiques.
@@ -31,8 +31,9 @@ GHOST-IA-GN/
 ## Configuration Render
 
 Ajouter la variable secrète `HF_TOKEN` dans les variables d'environnement du service.
-Le modèle par défaut est `Qwen/Qwen3-4B-Instruct-2507`.
-La variable facultative `GHOST_MODEL_ID` permet de sélectionner un autre modèle.
+Le jeton Hugging Face doit autoriser **Make calls to Inference Providers**.
+Le modèle par défaut est `meta-llama/Llama-3.1-8B-Instruct`, appelé via le routage automatique des fournisseurs Hugging Face.
+La variable facultative `GHOST_MODEL_ID` permet de sélectionner un autre modèle compatible avec les Inference Providers.
 
 ## Commandes Render
 
@@ -40,4 +41,4 @@ Build command : `pip install -r requirements.txt`
 
 Start command : `python app.py`
 
-Cette architecture est une première base modulaire. Le modèle est hébergé par un fournisseur externe ; GHOST IA ne possède pas encore de modèle entraîné par lui-même.
+Cette architecture utilise un modèle hébergé par un fournisseur externe ; GHOST IA ne possède pas encore de modèle entraîné par lui-même.
