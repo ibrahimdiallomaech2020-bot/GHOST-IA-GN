@@ -25,8 +25,10 @@ def build_app():
         type="messages",
         title=f"👻 {APP_NAME}",
         description=APP_DESCRIPTION,
+        submit_btn="Envoyer",
         textbox=gr.Textbox(
             placeholder="Écris ton message à GHOST IA...",
+            lines=2,
             container=False,
         ),
     )
