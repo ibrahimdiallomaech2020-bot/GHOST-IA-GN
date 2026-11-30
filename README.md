@@ -2,25 +2,42 @@
 
 Assistant d'intelligence artificielle généraliste créé par Ibrahim Diallo.
 
-## Fichiers
+## Structure
 
-- `app.py` : interface de discussion web.
-- `ghost_core.py` : noyau qui communique avec le modèle IA.
-- `requirements.txt` : bibliothèques Python.
-- `.python-version` : version Python utilisée sur Render.
-
-## Configuration
-
-Créer la variable d'environnement `HF_TOKEN` dans Render avec un jeton Hugging Face valide.
-
-Le modèle par défaut est `Qwen/Qwen3-4B-Instruct-2507`.
-Pour le remplacer, définir la variable `GHOST_MODEL_ID`.
-
-## Démarrage
-
-```bash
-pip install -r requirements.txt
-python app.py
+```text
+GHOST-IA-GN/
+├── app.py
+├── ghost/
+│   ├── __init__.py
+│   ├── config.py
+│   ├── engine.py
+│   └── web.py
+├── tests/
+│   └── test_config.py
+├── .gitignore
+├── .python-version
+├── requirements.txt
+└── README.md
 ```
 
-Cette première version est un assistant connecté à un modèle hébergé. Elle ne contient pas encore d'entraînement de modèle propriétaire, de recherche web, de mémoire persistante, de voix ou de génération d'images.
+## Rôle des modules
+
+- `app.py` : point d'entrée utilisé par Render.
+- `ghost/config.py` : configuration générale.
+- `ghost/engine.py` : connexion au modèle et génération des réponses.
+- `ghost/web.py` : interface de conversation.
+- `tests/` : premiers tests automatiques.
+
+## Configuration Render
+
+Ajouter la variable secrète `HF_TOKEN` dans les variables d'environnement du service.
+Le modèle par défaut est `Qwen/Qwen3-4B-Instruct-2507`.
+La variable facultative `GHOST_MODEL_ID` permet de sélectionner un autre modèle.
+
+## Commandes Render
+
+Build command : `pip install -r requirements.txt`
+
+Start command : `python app.py`
+
+Cette architecture est une première base modulaire. Le modèle est hébergé par un fournisseur externe ; GHOST IA ne possède pas encore de modèle entraîné par lui-même.
