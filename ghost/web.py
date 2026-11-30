@@ -19,8 +19,9 @@ def respond(message, history):
             _engine = GhostEngine()
         answer = _engine.reply(message, history)
     except Exception as exc:
-        print(f"[GHOST WEB] {exc!r}")
-        answer = "GHOST IA ne peut pas démarrer son moteur. Vérifie la configuration HF_TOKEN."
+        # Affiche une cause exploitable si le moteur ne peut même pas démarrer.
+        print(f"[GHOST WEB ERROR] {type(exc).__name__}: {exc}")
+        answer = f"Impossible de démarrer le moteur : {exc}"
 
     updated_history = history + [
         {"role": "user", "content": message.strip()},
