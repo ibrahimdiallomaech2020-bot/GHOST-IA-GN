@@ -9,6 +9,7 @@ from ghost.config import (
     MAX_HISTORY_MESSAGES,
     MAX_NEW_TOKENS,
     MODEL_ID,
+    PROVIDER,
     TEMPERATURE,
 )
 
@@ -37,13 +38,54 @@ def _to_text(content: Any) -> str:
     return ""
 
 
+def _friendly_error(exc: Exception) -> str:
+    """Transforme les erreurs du fournisseur en indications compréhensibles."""
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    detail = str(exc).lower()
+
+    if status in (401, 403) or "unauthorized" in detail or "forbidden" in detail:
+        return (
+            "Accès Hugging Face refusé (401/403). Le jeton HF_TOKEN est invalide "
+            "ou n'a pas l'autorisation « Make calls to Inference Providers »."
+        )
+    if status == 404 or "model_not_found" in detail or "not found" in detail:
+        return (
+            f"Modèle ou fournisseur introuvable ({MODEL_ID}). Vérifie que ce modèle "
+            "est proposé par un fournisseur d'inférence."
+        )
+    if status == 429 or "too many requests" in detail or "rate limit" in detail:
+        return (
+            "Limite Hugging Face atteinte (429). Attends un peu ou vérifie les crédits "
+            "et limites de ton compte Inference Providers."
+        )
+    if status in (500, 502, 503, 504):
+        return f"Le fournisseur IA est momentanément indisponible (HTTP {status}). Réessaie plus tard."
+    if "timeout" in detail or "timed out" in detail:
+        return "Le fournisseur IA n'a pas répondu à temps. Réessaie dans quelques instants."
+
+    suffix = f" Détail technique : {type(exc).__name__}"
+    if status:
+        suffix += f" (HTTP {status})"
+    return "La requête vers Hugging Face a échoué." + suffix
+
+
 class GhostEngine:
     """Gère les échanges avec le modèle distant."""
 
     def __init__(self) -> None:
         if not HF_TOKEN:
-            raise RuntimeError("HF_TOKEN n'est pas configuré dans l'environnement.")
-        self.client = InferenceClient(api_key=HF_TOKEN)
+            raise RuntimeError(
+                "HF_TOKEN absent : ajoute le jeton Hugging Face dans les variables "
+                "d'environnement de Render."
+            )
+        # Le modèle et le routage sont fixés dès la création du client.
+        self.client = InferenceClient(
+            model=MODEL_ID,
+            provider=PROVIDER,
+            token=HF_TOKEN,
+            timeout=90,
+        )
 
     def reply(self, message: str, history: list | None = None) -> str:
         if not isinstance(message, str) or not message.strip():
@@ -62,18 +104,17 @@ class GhostEngine:
 
         try:
             response = self.client.chat.completions.create(
-                model=MODEL_ID,
                 messages=messages,
                 max_tokens=MAX_NEW_TOKENS,
                 temperature=TEMPERATURE,
             )
-            answer = response.choices[0].message.content
-            if isinstance(answer, str) and answer.strip():
-                return answer.strip()
-            return "Le modèle n'a pas renvoyé de réponse exploitable."
+            if not response.choices:
+                return "Le fournisseur IA a répondu sans proposer de réponse."
+            answer = _to_text(response.choices[0].message.content)
+            if answer:
+                return answer
+            return "Le modèle n'a pas renvoyé de texte exploitable."
         except Exception as exc:
-            print(f"[GHOST ENGINE] {exc!r}")
-            return (
-                "Le moteur IA est temporairement indisponible. "
-                "Vérifie le jeton Hugging Face et l'accès au modèle."
-            )
+            # Le détail est conservé dans les journaux Render, jamais le jeton.
+            print(f"[GHOST ENGINE ERROR] {type(exc).__name__}: {exc}")
+            return _friendly_error(exc)
