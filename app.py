@@ -1,4 +1,4 @@
-"""Application web de GHOST IA."""
+"""Interface web de GHOST IA."""
 
 import os
 
@@ -11,11 +11,11 @@ _core = None
 
 
 def respond(message, history):
-    """Relie l'interface Gradio au noyau conversationnel."""
+    """Transmet la conversation au noyau."""
     global _core
 
     if not os.getenv("HF_TOKEN"):
-        return "Configuration incomplète : le jeton HF_TOKEN est absent."
+        return "Configuration incomplète : HF_TOKEN n'est pas défini dans Render."
 
     try:
         if _core is None:
@@ -23,19 +23,21 @@ def respond(message, history):
         return _core.answer(message, history)
     except Exception as exc:
         print(f"[GHOST APP] Erreur : {exc!r}")
-        return "GHOST IA rencontre un problème technique. Consulte les journaux Render."
+        return "GHOST IA a rencontré une erreur au démarrage du moteur. Consulte les journaux Render."
 
 
-demo = gr.ChatInterface(
+chat = gr.ChatInterface(
     fn=respond,
+    type="messages",
     title="👻 GHOST IA",
-    description="Une intelligence artificielle généraliste créée en Guinée 🇬🇳",
+    description="Assistant intelligent généraliste créé en Guinée 🇬🇳",
     textbox=gr.Textbox(
         placeholder="Écris ton message à GHOST IA...",
         container=False,
     ),
 )
 
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "7860"))
-    demo.launch(server_name="0.0.0.0", server_port=port)
+    chat.launch(server_name="0.0.0.0", server_port=port)
