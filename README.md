@@ -9,7 +9,7 @@ Assistant généraliste créé en Guinée par Ibrahim Diallo.
 - `requirements.txt` : dépendances Python.
 
 Le noyau utilise un modèle hébergé par Hugging Face Inference Providers.
-Le modèle par défaut est `Qwen/Qwen2.5-7B-Instruct`.
+Le modèle de départ sélectionné est `Qwen/Qwen3-4B-Thinking-2507`.
 
 ## Configuration
 
