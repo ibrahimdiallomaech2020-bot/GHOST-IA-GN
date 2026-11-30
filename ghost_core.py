@@ -11,7 +11,7 @@ from typing import Any
 from huggingface_hub import InferenceClient
 
 
-DEFAULT_MODEL = "Qwen/Qwen2.5-7B-Instruct"
+DEFAULT_MODEL = "Qwen/Qwen3-4B-Thinking-2507"
 MAX_HISTORY_MESSAGES = 20
 
 SYSTEM_PROMPT = """
@@ -82,7 +82,7 @@ class GhostCore:
                 model=self.model,
                 messages=messages,
                 max_tokens=1200,
-                temperature=0.7,
+                temperature=0.6,
             )
             answer = result.choices[0].message.content
             if isinstance(answer, str) and answer.strip():
