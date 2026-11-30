@@ -1,9 +1,4 @@
-"""Noyau conversationnel de GHOST IA.
-
-Ce module sépare le moteur IA de l'interface web.
-Le modèle est exécuté par un fournisseur d'inférence Hugging Face ;
-ce fichier ne contient ni poids de modèle ni entraînement local.
-"""
+"""Moteur conversationnel de GHOST IA."""
 
 import os
 from typing import Any
@@ -11,71 +6,59 @@ from typing import Any
 from huggingface_hub import InferenceClient
 
 
-DEFAULT_MODEL = "Qwen/Qwen3-4B-Thinking-2507"
-MAX_HISTORY_MESSAGES = 20
+DEFAULT_MODEL = "Qwen/Qwen3-4B-Instruct-2507"
+MAX_HISTORY = 16
 
 SYSTEM_PROMPT = """
-Tu es GHOST IA, un assistant généraliste créé en Guinée.
-Tu aides dans les études, les sciences, les mathématiques,
-l'informatique, la rédaction, les langues et la vie quotidienne.
+Tu es GHOST IA, un assistant d'intelligence artificielle généraliste créé en Guinée.
+Tu aides pour les études, les sciences, les mathématiques, l'informatique,
+la rédaction, les langues et les questions de la vie quotidienne.
 
-Consignes :
-- Réponds dans la langue de l'utilisateur.
-- Sois clair, naturel, précis et respectueux.
-- Explique étape par étape quand c'est utile.
-- Vérifie les calculs et signale les incertitudes.
-- N'invente pas de faits, de sources ou de capacités.
-- Adapte la longueur de la réponse à la demande.
+Réponds dans la langue de l'utilisateur. Sois clair, précis, naturel et respectueux.
+Explique étape par étape quand c'est utile. Vérifie les calculs.
+N'invente pas de faits ou de sources. Si tu n'es pas sûr, dis-le clairement.
 """
 
 
-def _content_to_text(content: Any) -> str:
-    """Transforme le contenu d'un message Gradio en texte simple."""
+def content_to_text(content: Any) -> str:
+    """Convertit le contenu d'un message en texte."""
     if isinstance(content, str):
         return content.strip()
-
     if isinstance(content, list):
         parts = []
-        for block in content:
-            if isinstance(block, str):
-                parts.append(block)
-            elif isinstance(block, dict) and block.get("type") == "text":
-                parts.append(str(block.get("text", "")))
-        return "\n".join(part.strip() for part in parts if part.strip())
-
+        for part in content:
+            if isinstance(part, str):
+                parts.append(part)
+            elif isinstance(part, dict) and part.get("type") == "text":
+                parts.append(str(part.get("text", "")))
+        return "\n".join(p.strip() for p in parts if p.strip())
     return ""
 
 
 class GhostCore:
-    """Moteur de conversation de GHOST IA."""
+    """Connexion au modèle IA distant."""
 
     def __init__(self) -> None:
         token = os.getenv("HF_TOKEN")
         if not token:
-            raise RuntimeError("La variable HF_TOKEN n'est pas configurée.")
-
+            raise RuntimeError("La variable HF_TOKEN est absente.")
         self.model = os.getenv("GHOST_MODEL_ID", DEFAULT_MODEL)
         self.client = InferenceClient(api_key=token)
 
-    def answer(self, user_message: str, history: list | None = None) -> str:
-        """Envoie le message et les derniers échanges au modèle."""
-        if not isinstance(user_message, str) or not user_message.strip():
+    def answer(self, message: str, history: list | None = None) -> str:
+        if not isinstance(message, str) or not message.strip():
             return "Écris un message pour commencer."
 
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-
-        # Gradio 6 transmet l'historique au format messages : role/content.
-        for item in (history or [])[-MAX_HISTORY_MESSAGES:]:
+        for item in (history or [])[-MAX_HISTORY:]:
             if not isinstance(item, dict):
                 continue
-
             role = item.get("role")
-            content = _content_to_text(item.get("content"))
+            text = content_to_text(item.get("content"))
+            if role in ("user", "assistant") and text:
+                messages.append({"role": role, "content": text})
 
-            if role in ("user", "assistant") and content:
-                messages.append({"role": role, "content": content})
-
-        messages.append({"role": "user", "content": user_message.strip()})
+        messages.append({"role": "user", "content": message.strip()})
 
         try:
             result = self.client.chat.completions.create(
@@ -87,12 +70,10 @@ class GhostCore:
             answer = result.choices[0].message.content
             if isinstance(answer, str) and answer.strip():
                 return answer.strip()
-
-            return "Je n'ai pas reçu de réponse exploitable du modèle."
-
+            return "Le modèle n'a pas renvoyé de réponse exploitable."
         except Exception as exc:
-            print(f"[GHOST CORE] Erreur du fournisseur IA : {exc!r}")
+            print(f"[GHOST CORE] Erreur du fournisseur : {exc!r}")
             return (
-                "Le moteur IA est momentanément indisponible. "
-                "Réessaie dans quelques instants."
+                "Le moteur IA est temporairement indisponible. "
+                "Vérifie le jeton HF_TOKEN et l'accès au modèle dans Hugging Face."
             )
