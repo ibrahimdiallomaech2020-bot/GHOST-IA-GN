@@ -10,25 +10,48 @@ _engine = None
 
 def respond(message, history):
     global _engine
+    history = history or []
+    if not isinstance(message, str) or not message.strip():
+        return "", history
+
     try:
         if _engine is None:
             _engine = GhostEngine()
-        return _engine.reply(message, history)
+        answer = _engine.reply(message, history)
     except Exception as exc:
         print(f"[GHOST WEB] {exc!r}")
-        return "GHOST IA ne peut pas démarrer son moteur. Vérifie la configuration HF_TOKEN."
+        answer = "GHOST IA ne peut pas démarrer son moteur. Vérifie la configuration HF_TOKEN."
+
+    updated_history = history + [
+        {"role": "user", "content": message.strip()},
+        {"role": "assistant", "content": answer},
+    ]
+    return "", updated_history
 
 
 def build_app():
-    return gr.ChatInterface(
-        fn=respond,
-        type="messages",
-        title=f"👻 {APP_NAME}",
-        description=APP_DESCRIPTION,
-        submit_btn="Envoyer",
-        textbox=gr.Textbox(
-            placeholder="Écris ton message à GHOST IA...",
-            lines=2,
-            container=False,
-        ),
-    )
+    with gr.Blocks(title=APP_NAME) as app:
+        gr.Markdown(f"# 👻 {APP_NAME}\n{APP_DESCRIPTION}")
+        chatbot = gr.Chatbot(type="messages", height=520, label="Conversation")
+        with gr.Row(equal_height=True):
+            message = gr.Textbox(
+                placeholder="Écris ton message à GHOST IA...",
+                lines=2,
+                scale=5,
+                show_label=False,
+                container=True,
+            )
+            send_button = gr.Button("Envoyer", variant="primary", scale=1, min_width=110)
+
+        send_button.click(
+            fn=respond,
+            inputs=[message, chatbot],
+            outputs=[message, chatbot],
+        )
+        message.submit(
+            fn=respond,
+            inputs=[message, chatbot],
+            outputs=[message, chatbot],
+        )
+
+    return app
