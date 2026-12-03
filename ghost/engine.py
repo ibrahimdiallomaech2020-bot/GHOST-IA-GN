@@ -1,26 +1,24 @@
-"""Moteur conversationnel de GHOST IA."""
+"""Moteur conversationnel de GHOST IA (API Gemini)."""
 
+import os
 from typing import Any
 
-from huggingface_hub import InferenceClient
+import requests
 
-from ghost.config import (
-    HF_TOKEN,
-    MAX_HISTORY_MESSAGES,
-    MAX_NEW_TOKENS,
-    MODEL_ID,
-    PROVIDER,
-    TEMPERATURE,
-)
+from ghost.config import MAX_HISTORY_MESSAGES, TEMPERATURE
+
+API_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+DEFAULT_MODEL = "gemini-3.5-flash"
 
 SYSTEM_PROMPT = """
-Tu es GHOST IA, un assistant d'intelligence artificielle généraliste créé en Guinée.
+Tu es GHOST IA, un assistant d'intelligence artificielle généraliste.
+GHOST IA est un projet créé en Guinée par Ibrahim Diallo.
 Tu aides pour les études, les sciences, les mathématiques, l'informatique,
 la rédaction, les langues et les questions de la vie quotidienne.
 
 Réponds dans la langue de l'utilisateur. Sois clair, précis, naturel et respectueux.
 Explique étape par étape quand c'est utile. Vérifie les calculs.
-N'invente pas de faits ou de sources. Si tu n'es pas sûr, dis-le clairement.
+N'invente pas de faits ou de sources. Si tu n'as pas l'information, dis-le.
 """
 
 
@@ -38,54 +36,26 @@ def _to_text(content: Any) -> str:
     return ""
 
 
-def _friendly_error(exc: Exception) -> str:
-    """Transforme les erreurs du fournisseur en indications compréhensibles."""
-    response = getattr(exc, "response", None)
-    status = getattr(response, "status_code", None)
-    detail = str(exc).lower()
-
-    if status in (401, 403) or "unauthorized" in detail or "forbidden" in detail:
-        return (
-            "Accès Hugging Face refusé (401/403). Le jeton HF_TOKEN est invalide "
-            "ou n'a pas l'autorisation « Make calls to Inference Providers »."
-        )
-    if status == 404 or "model_not_found" in detail or "not found" in detail:
-        return (
-            f"Modèle ou fournisseur introuvable ({MODEL_ID}). Vérifie que ce modèle "
-            "est proposé par un fournisseur d'inférence."
-        )
-    if status == 429 or "too many requests" in detail or "rate limit" in detail:
-        return (
-            "Limite Hugging Face atteinte (429). Attends un peu ou vérifie les crédits "
-            "et limites de ton compte Inference Providers."
-        )
-    if status in (500, 502, 503, 504):
-        return f"Le fournisseur IA est momentanément indisponible (HTTP {status}). Réessaie plus tard."
-    if "timeout" in detail or "timed out" in detail:
-        return "Le fournisseur IA n'a pas répondu à temps. Réessaie dans quelques instants."
-
-    suffix = f" Détail technique : {type(exc).__name__}"
-    if status:
-        suffix += f" (HTTP {status})"
-    return "La requête vers Hugging Face a échoué." + suffix
+def _error_message(status: int, model: str) -> str:
+    if status in (400, 401, 403):
+        return f"Google a refusé la demande (HTTP {status}). Vérifie la clé GEMINI_API_KEY."
+    if status == 404:
+        return f"Modèle introuvable : {model}."
+    if status == 429:
+        return "Limite gratuite atteinte (429). Réessaie plus tard."
+    if status >= 500:
+        return f"Google est momentanément indisponible (HTTP {status}). Réessaie."
+    return f"La demande a échoué (HTTP {status})."
 
 
 class GhostEngine:
     """Gère les échanges avec le modèle distant."""
 
     def __init__(self) -> None:
-        if not HF_TOKEN:
-            raise RuntimeError(
-                "HF_TOKEN absent : ajoute le jeton Hugging Face dans les variables "
-                "d'environnement de Render."
-            )
-        # Le modèle et le routage sont fixés dès la création du client.
-        self.client = InferenceClient(
-            model=MODEL_ID,
-            provider=PROVIDER,
-            token=HF_TOKEN,
-            timeout=90,
-        )
+        self.key = (os.getenv("GEMINI_API_KEY") or "").strip()
+        self.model = (os.getenv("GEMINI_MODEL") or DEFAULT_MODEL).strip()
+        if not self.key:
+            raise RuntimeError("GEMINI_API_KEY absente dans Render (Environment).")
 
     def reply(self, message: str, history: list | None = None) -> str:
         if not isinstance(message, str) or not message.strip():
@@ -99,22 +69,26 @@ class GhostEngine:
             content = _to_text(item.get("content"))
             if role in ("user", "assistant") and content:
                 messages.append({"role": role, "content": content})
-
         messages.append({"role": "user", "content": message.strip()})
 
         try:
-            response = self.client.chat.completions.create(
-                messages=messages,
-                max_tokens=MAX_NEW_TOKENS,
-                temperature=TEMPERATURE,
+            response = requests.post(
+                API_URL,
+                headers={"Authorization": f"Bearer {self.key}"},
+                json={
+                    "model": self.model,
+                    "messages": messages,
+                    "temperature": TEMPERATURE,
+                },
+                timeout=90,
             )
-            if not response.choices:
-                return "Le fournisseur IA a répondu sans proposer de réponse."
-            answer = _to_text(response.choices[0].message.content)
-            if answer:
-                return answer
-            return "Le modèle n'a pas renvoyé de texte exploitable."
+            if response.status_code != 200:
+                print(f"[GHOST ENGINE ERROR] HTTP {response.status_code}: {response.text[:500]}")
+                return _error_message(response.status_code, self.model)
+            answer = _to_text(response.json()["choices"][0]["message"].get("content"))
+            return answer or "Le modèle n'a pas renvoyé de texte."
+        except requests.Timeout:
+            return "Google n'a pas répondu à temps. Réessaie."
         except Exception as exc:
-            # Le détail est conservé dans les journaux Render, jamais le jeton.
-            print(f"[GHOST ENGINE ERROR] {type(exc).__name__}: {exc}")
-            return _friendly_error(exc)
+            print(f"[GHOST ENGINE ERROR] {type(exc).__name__}")
+            return "La connexion au modèle a échoué."
