@@ -1,4 +1,4 @@
-"""Interface web Gradio de GHOST IA."""
+"""Interface web Gradio de GHOST IA avec historique local des discussions."""
 
 import gradio as gr
 
@@ -9,50 +9,37 @@ _engine = None
 
 
 def respond(message, history):
+    """Répond au message en tenant compte de l'historique fourni par Gradio."""
     global _engine
-    history = history or []
+
     if not isinstance(message, str) or not message.strip():
-        return "", history
+        return "Écris un message pour commencer."
 
     try:
         if _engine is None:
             _engine = GhostEngine()
-        answer = _engine.reply(message, history)
+        return _engine.reply(message, history or [])
     except Exception as exc:
-        # Affiche une cause exploitable si le moteur ne peut même pas démarrer.
+        # La cause technique est conservée dans les logs Render, sans exposer
+        # de secret ni de détail interne à l'utilisateur.
         print(f"[GHOST WEB ERROR] {type(exc).__name__}: {exc}")
-        answer = f"Impossible de démarrer le moteur : {exc}"
-
-    updated_history = history + [
-        {"role": "user", "content": message.strip()},
-        {"role": "assistant", "content": answer},
-    ]
-    return "", updated_history
+        return "GHOST IA rencontre un problème technique. Réessaie dans quelques instants."
 
 
 def build_app():
-    with gr.Blocks(title=APP_NAME) as app:
-        gr.Markdown(f"# 👻 {APP_NAME}\n{APP_DESCRIPTION}")
-        chatbot = gr.Chatbot(type="messages", height=520, label="Conversation")
-        with gr.Row(equal_height=True):
-            message = gr.Textbox(
-                placeholder="Écris ton message à GHOST IA...",
-                lines=2,
-                scale=5,
-                show_label=False,
-                container=True,
-            )
-            send_button = gr.Button("Envoyer", variant="primary", scale=1, min_width=110)
-
-        send_button.click(
-            fn=respond,
-            inputs=[message, chatbot],
-            outputs=[message, chatbot],
-        )
-        message.submit(
-            fn=respond,
-            inputs=[message, chatbot],
-            outputs=[message, chatbot],
-        )
-
-    return app
+    """Construit l'interface avec sauvegarde de l'historique dans le navigateur."""
+    return gr.ChatInterface(
+        fn=respond,
+        title=APP_NAME,
+        description=APP_DESCRIPTION,
+        chatbot=gr.Chatbot(type="messages", height=520, label="Conversation"),
+        textbox=gr.Textbox(
+            placeholder="Écris ton message à GHOST IA...",
+            lines=2,
+            show_label=False,
+            container=True,
+        ),
+        submit_btn="Envoyer",
+        save_history=True,
+        flagging_mode="never",
+    )
