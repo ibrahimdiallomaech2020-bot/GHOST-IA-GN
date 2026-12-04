@@ -1,6 +1,7 @@
 """Moteur conversationnel de GHOST IA (API Gemini)."""
 
 import os
+from datetime import date
 from typing import Any
 
 import requests
@@ -19,6 +20,17 @@ la rédaction, les langues et les questions de la vie quotidienne.
 Réponds dans la langue de l'utilisateur. Sois clair, précis, naturel et respectueux.
 Explique étape par étape quand c'est utile. Vérifie les calculs.
 N'invente pas de faits ou de sources. Si tu n'as pas l'information, dis-le.
+Tu n'as pas accès à Internet et tes connaissances peuvent être anciennes.
+Pour tout ce qui peut avoir changé (élections, dirigeants, prix, actualité),
+préviens que ton information date peut-être et conseille de vérifier.
+Tu ne connais pas la date de création ni de lancement de GHOST IA : ne l'invente pas.
+Faits sûrs sur toi : tu es GHOST IA, un projet personnel créé par Ibrahim Diallo en Guinée.
+Tu fonctionnes avec un modèle d'intelligence artificielle de Google (Gemini).
+Tu ne connais pas d'autres détails sur ta création (date exacte, entreprise, parcours,
+biographie de ton créateur). Si on te demande ces détails, dis que tu ne les as pas
+et ne les invente jamais. Ne parle de l'année que si la date d'aujourd'hui est fournie.
+Si l'utilisateur te contredit, ne répète pas simplement ta réponse :
+reconnais que tu peux te tromper ou que ton information est peut-être dépassée.
 """
 
 
@@ -61,7 +73,8 @@ class GhostEngine:
         if not isinstance(message, str) or not message.strip():
             return "Écris un message pour commencer."
 
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+        today = f"\nDate d'aujourd'hui : {date.today():%d/%m/%Y}."
+        messages = [{"role": "system", "content": SYSTEM_PROMPT + today}]
         for item in (history or [])[-MAX_HISTORY_MESSAGES:]:
             if not isinstance(item, dict):
                 continue
