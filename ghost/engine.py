@@ -1,4 +1,4 @@
-"""Moteur conversationnel de GHOST IA (API Gemini)."""
+"""Moteur conversationnel de GHOST IA (API Gemini, avec recherche web)."""
 
 import os
 from datetime import date
@@ -9,9 +9,10 @@ import requests
 from ghost.config import MAX_HISTORY_MESSAGES, TEMPERATURE
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+SEARCH_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 DEFAULT_MODEL = "gemini-3.5-flash"
 
-SYSTEM_PROMPT = """
+BASE_PROMPT = """
 Tu es GHOST IA, un assistant d'intelligence artificielle généraliste.
 GHOST IA est un projet créé en Guinée par Ibrahim Diallo.
 Tu aides pour les études, les sciences, les mathématiques, l'informatique,
@@ -20,9 +21,6 @@ la rédaction, les langues et les questions de la vie quotidienne.
 Réponds dans la langue de l'utilisateur. Sois clair, précis, naturel et respectueux.
 Explique étape par étape quand c'est utile. Vérifie les calculs.
 N'invente pas de faits ou de sources. Si tu n'as pas l'information, dis-le.
-Tu n'as pas accès à Internet et tes connaissances peuvent être anciennes.
-Pour tout ce qui peut avoir changé (élections, dirigeants, prix, actualité),
-préviens que ton information date peut-être et conseille de vérifier.
 Tu ne connais pas la date de création ni de lancement de GHOST IA : ne l'invente pas.
 Faits sûrs sur toi : tu es GHOST IA, un projet personnel créé par Ibrahim Diallo en Guinée.
 Tu fonctionnes avec un modèle d'intelligence artificielle de Google (Gemini).
@@ -31,6 +29,19 @@ biographie de ton créateur). Si on te demande ces détails, dis que tu ne les a
 et ne les invente jamais. Ne parle de l'année que si la date d'aujourd'hui est fournie.
 Si l'utilisateur te contredit, ne répète pas simplement ta réponse :
 reconnais que tu peux te tromper ou que ton information est peut-être dépassée.
+"""
+
+NO_WEB_NOTE = """
+Tu n'as pas accès à Internet et tes connaissances peuvent être anciennes.
+Pour tout ce qui peut avoir changé (élections, dirigeants, prix, actualité),
+préviens que ton information date peut-être et conseille de vérifier.
+"""
+
+WEB_NOTE = """
+Tu peux utiliser la recherche web pour les informations récentes
+(actualité, dirigeants, prix, résultats). Appuie-toi sur les résultats trouvés.
+Si tu ne trouves pas d'information fiable, dis-le clairement.
+Écris des phrases complètes et ne mets aucun numéro de source dans le texte.
 """
 
 
@@ -60,28 +71,111 @@ def _error_message(status: int, model: str) -> str:
     return f"La demande a échoué (HTTP {status})."
 
 
+def _history_items(history: list | None) -> list[tuple[str, str]]:
+    items = []
+    for item in (history or [])[-MAX_HISTORY_MESSAGES:]:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = _to_text(item.get("content"))
+        if role in ("user", "assistant") and content:
+            items.append((role, content))
+    return items
+
+
+def _parse_search_answer(data: Any) -> str | None:
+    """Extrait le texte et les sources d'une réponse avec recherche web.
+
+    Le texte et les sources sont lus séparément : on n'insère jamais de numéros
+    de sources dans le texte, pour éviter les phrases coupées.
+    Renvoie None si la réponse n'a pas la forme attendue.
+    """
+    if not isinstance(data, dict):
+        return None
+    texts: list[str] = []
+    sources: list[tuple[str, str]] = []
+    for step in data.get("steps") or []:
+        if not isinstance(step, dict) or step.get("type") != "model_output":
+            continue
+        for block in step.get("content") or []:
+            if not isinstance(block, dict) or block.get("type") != "text":
+                continue
+            text = str(block.get("text", "")).strip()
+            if text:
+                texts.append(text)
+            for note in block.get("annotations") or []:
+                if isinstance(note, dict) and note.get("type") == "url_citation":
+                    url = str(note.get("url", "")).strip()
+                    title = str(note.get("title", "")).strip() or url
+                    if url and all(url != known for known, _ in sources):
+                        sources.append((url, title))
+    answer = "\n\n".join(texts).strip()
+    if not answer:
+        return None
+    if sources:
+        lines = [f"- {title} : {url}" for url, title in sources[:3]]
+        answer += "\n\nSources :\n" + "\n".join(lines)
+    return answer
+
+
 class GhostEngine:
     """Gère les échanges avec le modèle distant."""
 
     def __init__(self) -> None:
         self.key = (os.getenv("GEMINI_API_KEY") or "").strip()
         self.model = (os.getenv("GEMINI_MODEL") or DEFAULT_MODEL).strip()
+        # GHOST_SEARCH=off dans Render coupe la recherche web sans changer le code.
+        self.search_enabled = (os.getenv("GHOST_SEARCH") or "on").strip().lower() != "off"
         if not self.key:
             raise RuntimeError("GEMINI_API_KEY absente dans Render (Environment).")
+
+    def _search_reply(self, message: str, history: list | None) -> str | None:
+        """Essaie une réponse avec recherche web. Renvoie None si ça échoue."""
+        today = f"Date d'aujourd'hui : {date.today():%d/%m/%Y}."
+        lines = [BASE_PROMPT.strip(), WEB_NOTE.strip(), today]
+        past = _history_items(history)
+        if past:
+            lines.append("Conversation précédente :")
+            for role, content in past:
+                who = "Utilisateur" if role == "user" else "GHOST IA"
+                lines.append(f"{who} : {content}")
+        lines.append(f"Message actuel de l'utilisateur : {message.strip()}")
+        try:
+            response = requests.post(
+                SEARCH_URL,
+                headers={"x-goog-api-key": self.key},
+                json={
+                    "model": self.model,
+                    "input": "\n\n".join(lines),
+                    "tools": [{"type": "google_search"}],
+                },
+                timeout=60,
+            )
+            if response.status_code != 200:
+                print(f"[GHOST SEARCH] HTTP {response.status_code}: {response.text[:300]}")
+                return None
+            answer = _parse_search_answer(response.json())
+            if answer is None:
+                print("[GHOST SEARCH] réponse sans texte exploitable")
+            return answer
+        except Exception as exc:
+            print(f"[GHOST SEARCH] {type(exc).__name__}")
+            return None
 
     def reply(self, message: str, history: list | None = None) -> str:
         if not isinstance(message, str) or not message.strip():
             return "Écris un message pour commencer."
 
+        if self.search_enabled:
+            answer = self._search_reply(message, history)
+            if answer:
+                return answer
+            # Sinon, on retombe sur le fonctionnement normal ci-dessous.
+
         today = f"\nDate d'aujourd'hui : {date.today():%d/%m/%Y}."
-        messages = [{"role": "system", "content": SYSTEM_PROMPT + today}]
-        for item in (history or [])[-MAX_HISTORY_MESSAGES:]:
-            if not isinstance(item, dict):
-                continue
-            role = item.get("role")
-            content = _to_text(item.get("content"))
-            if role in ("user", "assistant") and content:
-                messages.append({"role": role, "content": content})
+        messages = [{"role": "system", "content": BASE_PROMPT + NO_WEB_NOTE + today}]
+        for role, content in _history_items(history):
+            messages.append({"role": role, "content": content})
         messages.append({"role": "user", "content": message.strip()})
 
         try:
