@@ -126,6 +126,9 @@ class GhostEngine:
         self.model = (os.getenv("GEMINI_MODEL") or DEFAULT_MODEL).strip()
         # GHOST_SEARCH=off dans Render coupe la recherche web sans changer le code.
         self.search_enabled = (os.getenv("GHOST_SEARCH") or "on").strip().lower() != "off"
+        # GHOST_DEBUG=on (temporaire) ajoute la cause de l'échec de la recherche dans la réponse.
+        self.debug = (os.getenv("GHOST_DEBUG") or "off").strip().lower() == "on"
+        self.last_search_error = ""
         if not self.key:
             raise RuntimeError("GEMINI_API_KEY absente dans Render (Environment).")
 
@@ -152,26 +155,36 @@ class GhostEngine:
                 timeout=60,
             )
             if response.status_code != 200:
-                print(f"[GHOST SEARCH] HTTP {response.status_code}: {response.text[:300]}")
+                self.last_search_error = f"HTTP {response.status_code} : {response.text[:250]}"
+                print(f"[GHOST SEARCH] {self.last_search_error}", flush=True)
                 return None
             answer = _parse_search_answer(response.json())
             if answer is None:
-                print("[GHOST SEARCH] réponse sans texte exploitable")
+                self.last_search_error = "réponse reçue sans texte exploitable"
+                print(f"[GHOST SEARCH] {self.last_search_error}", flush=True)
             return answer
         except Exception as exc:
-            print(f"[GHOST SEARCH] {type(exc).__name__}")
+            self.last_search_error = f"erreur {type(exc).__name__}"
+            print(f"[GHOST SEARCH] {self.last_search_error}", flush=True)
             return None
 
     def reply(self, message: str, history: list | None = None) -> str:
         if not isinstance(message, str) or not message.strip():
             return "Écris un message pour commencer."
 
+        self.last_search_error = ""
         if self.search_enabled:
             answer = self._search_reply(message, history)
             if answer:
                 return answer
-            # Sinon, on retombe sur le fonctionnement normal ci-dessous.
+            # Sinon, on retombe sur le fonctionnement normal.
+        answer = self._plain_reply(message, history)
+        if self.debug and self.search_enabled:
+            cause = self.last_search_error or "cause inconnue"
+            answer += f"\n\n[debug] Recherche web non utilisée : {cause}"
+        return answer
 
+    def _plain_reply(self, message: str, history: list | None) -> str:
         today = f"\nDate d'aujourd'hui : {date.today():%d/%m/%Y}."
         messages = [{"role": "system", "content": BASE_PROMPT + NO_WEB_NOTE + today}]
         for role, content in _history_items(history):
