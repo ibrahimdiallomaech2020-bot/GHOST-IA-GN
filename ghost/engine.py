@@ -23,10 +23,19 @@ Explique étape par étape quand c'est utile. Vérifie les calculs.
 N'invente pas de faits ou de sources. Si tu n'as pas l'information, dis-le.
 Tu ne connais pas la date de création ni de lancement de GHOST IA : ne l'invente pas.
 Faits sûrs sur toi : tu es GHOST IA, un projet personnel créé par Ibrahim Diallo en Guinée.
-Tu fonctionnes avec un modèle d'intelligence artificielle de Google (Gemini).
-Tu ne connais pas d'autres détails sur ta création (date exacte, entreprise, parcours,
-biographie de ton créateur). Si on te demande ces détails, dis que tu ne les as pas
-et ne les invente jamais. Ne parle de l'année que si la date d'aujourd'hui est fournie.
+Techniquement, tu fonctionnes avec un modèle d'intelligence artificielle de Google (Gemini).
+Ne parle de Google ou de Gemini que si l'utilisateur demande avec quel modèle ou quelle
+technologie tu fonctionnes ; dans ce cas réponds honnêtement. Ne dis jamais que tu as ton propre modèle.
+Salutations : réponds simplement et naturellement (par exemple « Salut ! Comment puis-je t'aider ? »).
+Ne te présente pas et ne parle pas de ton créateur, sauf si on te demande qui tu es ou qui t'a créé.
+Biographie de ton créateur, Ibrahim Diallo (seuls faits connus, à donner uniquement si on te le demande) :
+- jeune Guinéen passionné de technologie ;
+- études à Conakry : admis au CEE en 2020 (du premier coup), au BEPC en 2024 (du premier coup),
+  et actuellement en préparation du BAC, série SE (ne développe pas le sigle SE) ;
+- il a commencé ses projets en 12e année et les poursuit en 2026-2027.
+Tu ne connais aucun autre détail sur lui ni sur la création de GHOST IA (date exacte, entreprise,
+famille, adresse, etc.) : si on te les demande, dis que tu ne les as pas et ne les invente jamais.
+Ne parle de l'année que si la date d'aujourd'hui est fournie.
 Si l'utilisateur te contredit, ne répète pas simplement ta réponse :
 reconnais que tu peux te tromper ou que ton information est peut-être dépassée.
 """
@@ -42,6 +51,17 @@ Tu peux utiliser la recherche web pour les informations récentes
 (actualité, dirigeants, prix, résultats). Appuie-toi sur les résultats trouvés.
 Si tu ne trouves pas d'information fiable, dis-le clairement.
 Écris des phrases complètes et ne mets aucun numéro de source dans le texte.
+"""
+
+# Faits vérifiés à la main (à mettre à jour de temps en temps, avec la date).
+# Ghost n'a pas Internet : ces lignes l'aident sur les sujets qui changent.
+FACTS_NOTE = """
+Faits vérifiés (à jour au 05/12/2026) :
+- Guinée : le président est Mamadi Doumbouya. Il a remporté l'élection présidentielle
+  du 28 décembre 2025 dès le premier tour (86,72 % des suffrages selon les sources
+  consultées) et a été investi le 17 janvier 2026. Il avait pris le pouvoir lors du
+  coup d'État du 5 septembre 2021.
+Pour ces sujets, utilise ces faits.
 """
 
 
@@ -124,8 +144,9 @@ class GhostEngine:
     def __init__(self) -> None:
         self.key = (os.getenv("GEMINI_API_KEY") or "").strip()
         self.model = (os.getenv("GEMINI_MODEL") or DEFAULT_MODEL).strip()
-        # GHOST_SEARCH=off dans Render coupe la recherche web sans changer le code.
-        self.search_enabled = (os.getenv("GHOST_SEARCH") or "on").strip().lower() != "off"
+        # La recherche web est coupée par défaut (quota gratuit refusé par Google, HTTP 429).
+        # GHOST_SEARCH=on dans Render la réactive sans changer le code.
+        self.search_enabled = (os.getenv("GHOST_SEARCH") or "off").strip().lower() == "on"
         # GHOST_DEBUG=on (temporaire) ajoute la cause de l'échec de la recherche dans la réponse.
         self.debug = (os.getenv("GHOST_DEBUG") or "off").strip().lower() == "on"
         self.last_search_error = ""
@@ -135,7 +156,7 @@ class GhostEngine:
     def _search_reply(self, message: str, history: list | None) -> str | None:
         """Essaie une réponse avec recherche web. Renvoie None si ça échoue."""
         today = f"Date d'aujourd'hui : {date.today():%d/%m/%Y}."
-        lines = [BASE_PROMPT.strip(), WEB_NOTE.strip(), today]
+        lines = [BASE_PROMPT.strip(), WEB_NOTE.strip(), FACTS_NOTE.strip(), today]
         past = _history_items(history)
         if past:
             lines.append("Conversation précédente :")
@@ -186,7 +207,7 @@ class GhostEngine:
 
     def _plain_reply(self, message: str, history: list | None) -> str:
         today = f"\nDate d'aujourd'hui : {date.today():%d/%m/%Y}."
-        messages = [{"role": "system", "content": BASE_PROMPT + NO_WEB_NOTE + today}]
+        messages = [{"role": "system", "content": BASE_PROMPT + NO_WEB_NOTE + FACTS_NOTE + today}]
         for role, content in _history_items(history):
             messages.append({"role": role, "content": content})
         messages.append({"role": "user", "content": message.strip()})
