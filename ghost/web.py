@@ -1,5 +1,7 @@
 """Interface web Gradio de GHOST IA (avec comptes et discussions sauvegardées)."""
 
+from pathlib import Path
+
 import gradio as gr
 
 from ghost.accounts import AccountError, Accounts
@@ -8,6 +10,7 @@ from ghost.engine import GhostEngine
 
 _engine = None
 _accounts = Accounts()
+_LOGO = Path(__file__).resolve().parent.parent / "file_00000000569c81f4b03ae3e30b4075fa.png"
 
 
 # ---------- messages ----------
@@ -127,7 +130,12 @@ def open_chat(conv_id, session):
 def build_app():
     accounts_on = _accounts.enabled
     with gr.Blocks(title=APP_NAME) as app:
-        gr.Markdown(f"# 👻 {APP_NAME}\n{APP_DESCRIPTION}")
+        if _LOGO.exists():
+            gr.Image(
+                str(_LOGO), show_label=False, container=False,
+                interactive=False, height=140,
+            )
+        gr.Markdown(f"# {APP_NAME}\n{APP_DESCRIPTION}")
         session = gr.State(None)
         conv_id = gr.State(None)
 
