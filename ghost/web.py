@@ -1,7 +1,5 @@
 """Interface web Gradio de GHOST IA (avec comptes et discussions sauvegardées)."""
 
-from pathlib import Path
-
 import gradio as gr
 
 from ghost.accounts import AccountError, Accounts
@@ -10,7 +8,6 @@ from ghost.engine import GhostEngine
 
 _engine = None
 _accounts = Accounts()
-_LOGO = Path(__file__).resolve().parent.parent / "file_00000000569c81f4b03ae3e30b4075fa.png"
 
 
 # ---------- messages ----------
@@ -65,11 +62,12 @@ def _show_chat(session, who, choices, show_list):
         gr.update(choices=choices, value=None, visible=show_list),
         [],                           # chatbot vide
         "",                           # avertissement de sauvegarde
+        session,                      # session gardée dans le navigateur
     )
 
 
 def _stay(status):
-    return (gr.update(), gr.update(), status) + (gr.update(),) * 6
+    return (gr.update(), gr.update(), status) + (gr.update(),) * 7
 
 
 def _enter(session):
@@ -110,7 +108,19 @@ def do_logout():
         None, None, "",
         gr.update(visible=True), gr.update(visible=False),
         "", gr.update(choices=[], value=None), [], "",
+        None,
     )
+
+
+def restore(stored):
+    """Reconnecte automatiquement si la session gardée dans le navigateur est encore valide."""
+    if not stored or not _accounts.enabled:
+        return _stay("")
+    try:
+        _accounts.list_conversations(stored)  # vérifie la session (renouvelle le jeton si besoin)
+    except AccountError:
+        return (gr.update(), gr.update(), "", gr.update(), gr.update(), "", gr.update(), gr.update(), "", None)
+    return _enter(stored)
 
 
 def new_chat():
@@ -130,14 +140,10 @@ def open_chat(conv_id, session):
 def build_app():
     accounts_on = _accounts.enabled
     with gr.Blocks(title=APP_NAME) as app:
-        if _LOGO.exists():
-            gr.Image(
-                str(_LOGO), show_label=False, container=False,
-                interactive=False, height=140,
-            )
-        gr.Markdown(f"# {APP_NAME}\n{APP_DESCRIPTION}")
+        gr.Markdown(f"# 👻 {APP_NAME}\n{APP_DESCRIPTION}")
         session = gr.State(None)
         conv_id = gr.State(None)
+        stored = gr.BrowserState(None)  # session gardée dans le navigateur (reconnexion automatique)
 
         with gr.Column(visible=accounts_on) as auth_box:
             gr.Markdown("### Connexion")
@@ -171,11 +177,12 @@ def build_app():
                 )
                 send_button = gr.Button("Envoyer", variant="primary", scale=1, min_width=110)
 
-        screen = [session, conv_id, auth_status, auth_box, chat_box, who, conv_dd, chatbot, save_status]
+        screen = [session, conv_id, auth_status, auth_box, chat_box, who, conv_dd, chatbot, save_status, stored]
         login_button.click(do_login, [email, password], screen)
         signup_button.click(do_signup, [email, password], screen)
         guest_button.click(do_guest, None, screen)
         logout_button.click(do_logout, None, screen)
+        app.load(restore, stored, screen)
 
         new_button.click(new_chat, None, [conv_id, chatbot, conv_dd, save_status])
         conv_dd.input(open_chat, [conv_dd, session], [conv_id, chatbot, save_status])
