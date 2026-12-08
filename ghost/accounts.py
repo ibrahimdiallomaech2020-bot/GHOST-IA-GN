@@ -133,6 +133,25 @@ class Accounts:
         rows = self._rest(session, "POST", "conversations", body={"title": title})
         return str(rows[0]["id"])
 
+    def get_conversation_title(self, session: dict, conversation_id: str) -> str:
+        rows = self._rest(
+            session, "GET", "conversations",
+            params={"select": "title", "id": f"eq.{conversation_id}", "limit": "1"},
+        )
+        return str(rows[0].get("title") or "") if rows else ""
+
+    def update_conversation_title(
+        self, session: dict, conversation_id: str, title: str
+    ) -> None:
+        title = " ".join(title.split())[:60]
+        if not title:
+            return
+        self._rest(
+            session, "PATCH", "conversations",
+            params={"id": f"eq.{conversation_id}"},
+            body={"title": title},
+        )
+
     def load_messages(self, session: dict, conversation_id: str) -> list[dict]:
         rows = self._rest(
             session, "GET", "messages",
