@@ -161,6 +161,52 @@ class GhostEngine:
         if not self.key:
             raise RuntimeError("GEMINI_API_KEY absente dans Render (Environment).")
 
+    def generate_title(self, history: list | None) -> str | None:
+        """Crée un titre court à partir du sujet; attend si la conversation est une simple salutation."""
+        user_messages = [
+            content for role, content in _history_items(history)
+            if role == "user"
+        ]
+        if not user_messages:
+            return None
+
+        prompt = (
+            "Tu crées le titre d'une conversation. Résume son vrai sujet en français "
+            "(ou dans la langue de l'utilisateur), en 2 à 7 mots maximum. "
+            "Ignore les salutations comme bonjour ou salut. "
+            "Si la conversation ne contient encore qu'une salutation ou aucun sujet clair, "
+            "réponds exactement : EN ATTENTE. "
+            "Réponds uniquement avec le titre, sans guillemets ni explication.\n\n"
+            "Messages de l'utilisateur :\n"
+            + "\n".join(user_messages[-8:])
+        )
+        try:
+            response = requests.post(
+                API_URL,
+                headers={"Authorization": f"Bearer {self.key}"},
+                json={
+                    "model": self.model,
+                    "messages": [
+                        {"role": "system", "content": "Tu génères des titres courts et fidèles au sujet."},
+                        {"role": "user", "content": prompt},
+                    ],
+                    "temperature": 0.2,
+                    "max_tokens": 32,
+                },
+                timeout=25,
+            )
+            if response.status_code != 200:
+                print(f"[GHOST TITLE ERROR] HTTP {response.status_code}: {response.text[:250]}")
+                return None
+            title = _to_text(response.json()["choices"][0]["message"].get("content"))
+            title = " ".join(title.strip().strip('"').strip("'").split())
+            if not title or title.upper().rstrip(".") in {"EN ATTENTE", "ATTENTE"}:
+                return None
+            return title[:60]
+        except Exception as exc:
+            print(f"[GHOST TITLE ERROR] {type(exc).__name__}: {exc}")
+            return None
+
     def _search_reply(self, message: str, history: list | None) -> str | None:
         """Essaie une réponse avec recherche web. Renvoie None si ça échoue."""
         today = f"Date d'aujourd'hui : {date.today():%d/%m/%Y}."
