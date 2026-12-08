@@ -1,4 +1,5 @@
-"""Interface web Gradio de GHOST IA (avec comptes et discussions sauvegardées)."""
+
+"""Interface web de GHOST IA avec accueil, comptes et discussions sauvegardées."""
 
 import gradio as gr
 
@@ -6,17 +7,19 @@ from ghost.accounts import AccountError, Accounts
 from ghost.config import APP_DESCRIPTION, APP_NAME
 from ghost.engine import GhostEngine
 
+
 _engine = None
 _accounts = Accounts()
 
+# Logo actuel : ne pas modifier ce fichier.
 LOGO = "file_00000000569c81f4b03ae3e30b4075fa.png"
 
 
-# ---------- messages ----------
 def respond(message, history, session, conv_id):
-    """Répond, puis sauvegarde la discussion si l'utilisateur est connecté."""
     global _engine
+
     history = history or []
+
     if not isinstance(message, str) or not message.strip():
         return "", history, conv_id, gr.update(), ""
 
@@ -25,11 +28,11 @@ def respond(message, history, session, conv_id):
             _engine = GhostEngine()
         answer = _engine.reply(message, history)
     except Exception as exc:
-        # Affiche une cause exploitable si le moteur ne peut même pas démarrer.
         print(f"[GHOST WEB ERROR] {type(exc).__name__}: {exc}")
         answer = f"Impossible de démarrer le moteur : {exc}"
 
     text = message.strip()
+
     updated_history = history + [
         {"role": "user", "content": text},
         {"role": "assistant", "content": answer},
@@ -37,39 +40,56 @@ def respond(message, history, session, conv_id):
 
     dropdown = gr.update()
     warning = ""
+
     if session:
         try:
             if not conv_id:
                 conv_id = _accounts.create_conversation(session, text)
                 dropdown = gr.update(
-                    choices=_accounts.list_conversations(session), value=conv_id
+                    choices=_accounts.list_conversations(session),
+                    value=conv_id,
                 )
+
             _accounts.save_message(session, conv_id, "user", text)
             _accounts.save_message(session, conv_id, "assistant", answer)
+
         except AccountError as exc:
             print(f"[GHOST SAVE ERROR] {exc}")
             warning = f"⚠️ Discussion non sauvegardée : {exc}"
+
     return "", updated_history, conv_id, dropdown, warning
 
 
-# ---------- comptes ----------
 def _show_chat(session, who, choices, show_list):
     return (
-        session,                      # session
-        None,                         # conversation en cours
-        "",                           # message d'état de connexion
-        gr.update(visible=False),     # bloc connexion
-        gr.update(visible=True),      # bloc discussion
-        who,                          # texte "Connecté : ..."
+        session,
+        None,
+        "",
+        gr.update(visible=False),  # Accueil
+        gr.update(visible=False),  # Connexion
+        gr.update(visible=True),   # Discussion
+        who,
         gr.update(choices=choices, value=None, visible=show_list),
-        [],                           # chatbot vide
-        "",                           # avertissement de sauvegarde
-        session,                      # session gardée dans le navigateur
+        [],
+        "",
+        session,
     )
 
 
 def _stay(status):
-    return (gr.update(), gr.update(), status) + (gr.update(),) * 7
+    return (
+        gr.update(),
+        gr.update(),
+        status,
+        gr.update(),
+        gr.update(),
+        gr.update(),
+        gr.update(),
+        gr.update(),
+        gr.update(),
+        gr.update(),
+        gr.update(),
+    )
 
 
 def _enter(session):
@@ -78,12 +98,19 @@ def _enter(session):
     except AccountError as exc:
         print(f"[GHOST LIST ERROR] {exc}")
         choices = []
-    return _show_chat(session, f"Connecté : {session.get('email', '')}", choices, True)
+
+    return _show_chat(
+        session,
+        f"Connecté : {session.get('email', '')}",
+        choices,
+        True,
+    )
 
 
 def do_login(email, password):
     if not (email or "").strip() or not password:
         return _stay("Écris ton e-mail et ton mot de passe.")
+
     try:
         return _enter(_accounts.sign_in(email, password))
     except AccountError as exc:
@@ -93,6 +120,7 @@ def do_login(email, password):
 def do_signup(email, password):
     if not (email or "").strip() or not password:
         return _stay("Écris ton e-mail et ton mot de passe.")
+
     try:
         return _enter(_accounts.sign_up(email, password))
     except AccountError as exc:
@@ -101,27 +129,38 @@ def do_signup(email, password):
 
 def do_guest():
     return _show_chat(
-        None, "Mode invité : tes discussions ne sont pas sauvegardées.", [], False
+        None,
+        "Mode invité : tes discussions ne sont pas sauvegardées.",
+        [],
+        False,
     )
 
 
 def do_logout():
     return (
-        None, None, "",
-        gr.update(visible=True), gr.update(visible=False),
-        "", gr.update(choices=[], value=None), [], "",
+        None,
+        None,
+        "",
+        gr.update(visible=True),
+        gr.update(visible=False),
+        gr.update(visible=False),
+        "",
+        gr.update(choices=[], value=None),
+        [],
+        "",
         None,
     )
 
 
 def restore(stored):
-    """Reconnecte automatiquement si la session gardée dans le navigateur est encore valide."""
     if not stored or not _accounts.enabled:
         return _stay("")
+
     try:
-        _accounts.list_conversations(stored)  # vérifie la session (renouvelle le jeton si besoin)
+        _accounts.list_conversations(stored)
     except AccountError:
-        return (gr.update(), gr.update(), "", gr.update(), gr.update(), "", gr.update(), gr.update(), "", None)
+        return _stay("")
+
     return _enter(stored)
 
 
@@ -132,47 +171,233 @@ def new_chat():
 def open_chat(conv_id, session):
     if not conv_id or not session:
         return gr.update(), gr.update(), ""
+
     try:
-        return conv_id, _accounts.load_messages(session, conv_id), ""
+        return (
+            conv_id,
+            _accounts.load_messages(session, conv_id),
+            "",
+        )
     except AccountError as exc:
         return gr.update(), gr.update(), f"⚠️ {exc}"
 
 
-# ---------- page ----------
+def show_next_screen(accounts_on):
+    if accounts_on:
+        return (
+            gr.update(visible=False),
+            gr.update(visible=True),
+            gr.update(visible=False),
+        )
+
+    return (
+        gr.update(visible=False),
+        gr.update(visible=False),
+        gr.update(visible=True),
+    )
+
+
+CSS = """
+.gradio-container {
+    background:
+        radial-gradient(ellipse at 50% 30%, #17275a 0%, #090f27 45%, #040713 100%) !important;
+    color: #ffffff !important;
+}
+
+.ghost-welcome {
+    max-width: 560px !important;
+    margin: auto !important;
+    text-align: center !important;
+    padding: 22px 18px 30px !important;
+}
+
+.ghost-welcome h1 {
+    color: #ffffff !important;
+    font-size: 32px !important;
+    font-weight: 750 !important;
+    text-align: center !important;
+}
+
+.ghost-welcome p {
+    color: #c8d5f5 !important;
+    font-size: 16px !important;
+    text-align: center !important;
+}
+
+.ghost-tagline {
+    color: #8ebcff;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-align: center;
+    margin-top: 12px;
+    margin-bottom: 18px;
+}
+
+.ghost-planet {
+    height: 125px;
+    max-width: 430px;
+    margin: 25px auto 15px;
+    border-radius: 50% 50% 0 0;
+    background:
+        radial-gradient(ellipse at 50% 100%, #d9eaff 0%, #589cff 8%, #263e9b 27%, #111c50 53%, transparent 72%);
+    box-shadow: 0 -8px 35px #428cff88;
+}
+
+.ghost-start button {
+    background: linear-gradient(100deg, #1976ff, #783bff) !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 16px !important;
+    min-height: 55px !important;
+    font-size: 18px !important;
+    font-weight: bold !important;
+}
+
+.ghost-auth, .ghost-chat {
+    max-width: 650px !important;
+    margin: auto !important;
+    padding: 20px !important;
+    background: #101a35 !important;
+    border: 1px solid #283b68 !important;
+    border-radius: 18px !important;
+}
+
+button.primary {
+    background: linear-gradient(100deg, #1976ff, #783bff) !important;
+    border: none !important;
+}
+"""
+
+
 def build_app():
     accounts_on = _accounts.enabled
-    with gr.Blocks(title=APP_NAME) as app:
-        gr.Image(
-            value=LOGO, show_label=False, interactive=False, container=False,
-            height=180, show_download_button=False, show_fullscreen_button=False,
-        )
-        gr.Markdown(f"# 👻 {APP_NAME}\n{APP_DESCRIPTION}")
+
+    with gr.Blocks(
+        title=APP_NAME,
+        css=CSS,
+        theme=gr.themes.Soft(
+            primary_hue="blue",
+            secondary_hue="indigo",
+            neutral_hue="slate",
+        ),
+    ) as app:
+
         session = gr.State(None)
         conv_id = gr.State(None)
-        stored = gr.BrowserState(None)  # session gardée dans le navigateur (reconnexion automatique)
+        stored = gr.BrowserState(None)
 
-        with gr.Column(visible=accounts_on) as auth_box:
-            gr.Markdown("### Connexion")
-            email = gr.Textbox(label="E-mail", placeholder="ton@email.com")
-            password = gr.Textbox(label="Mot de passe (6 caractères minimum)", type="password")
+        # ÉCRAN D'ACCUEIL
+        with gr.Column(
+            visible=True,
+            elem_classes=["ghost-welcome"],
+        ) as welcome_box:
+
+            gr.Image(
+                value=LOGO,
+                show_label=False,
+                interactive=False,
+                container=False,
+                height=180,
+                show_download_button=False,
+                show_fullscreen_button=False,
+            )
+
+            gr.HTML(
+                """
+                <div class="ghost-tagline">
+                    EXPLOREZ. APPRENEZ. AVANCEZ.
+                </div>
+                <div class="ghost-planet"></div>
+                """
+            )
+
+            gr.Markdown(
+                """
+                # Bienvenue sur Ghost !
+
+                Votre assistant intelligent, toujours avec vous.
+                """
+            )
+
+            start_button = gr.Button(
+                "Commencer →",
+                variant="primary",
+                size="lg",
+                elem_classes=["ghost-start"],
+            )
+
+            gr.Markdown(
+                "<center><span style='color:#9eb4df'>En savoir plus</span></center>"
+            )
+
+        # ÉCRAN DE CONNEXION
+        with gr.Column(
+            visible=False,
+            elem_classes=["ghost-auth"],
+        ) as auth_box:
+
+            gr.Markdown(f"# Bienvenue sur {APP_NAME}")
+            gr.Markdown("Connecte-toi ou crée ton compte pour continuer.")
+
+            email = gr.Textbox(
+                label="E-mail",
+                placeholder="ton@email.com",
+            )
+
+            password = gr.Textbox(
+                label="Mot de passe",
+                type="password",
+            )
+
             with gr.Row():
-                login_button = gr.Button("Se connecter", variant="primary")
+                login_button = gr.Button(
+                    "Se connecter",
+                    variant="primary",
+                )
                 signup_button = gr.Button("Créer un compte")
+
             guest_button = gr.Button("Continuer sans compte")
             auth_status = gr.Markdown("")
 
-        with gr.Column(visible=not accounts_on) as chat_box:
+        # ÉCRAN DE DISCUSSION
+        with gr.Column(
+            visible=False,
+            elem_classes=["ghost-chat"],
+        ) as chat_box:
+
             with gr.Row():
                 who = gr.Markdown("")
-                logout_button = gr.Button("Se déconnecter", size="sm", visible=accounts_on)
+                logout_button = gr.Button(
+                    "Se déconnecter",
+                    size="sm",
+                    visible=accounts_on,
+                )
+
             with gr.Row():
                 conv_dd = gr.Dropdown(
-                    choices=[], value=None, label="Mes discussions",
-                    interactive=True, visible=False, scale=4,
+                    choices=[],
+                    value=None,
+                    label="Mes discussions",
+                    interactive=True,
+                    visible=False,
+                    scale=4,
                 )
-                new_button = gr.Button("➕ Nouvelle discussion", size="sm", scale=1)
-            chatbot = gr.Chatbot(type="messages", height=520, label="Conversation")
+
+                new_button = gr.Button(
+                    "➕ Nouvelle discussion",
+                    size="sm",
+                    scale=1,
+                )
+
+            chatbot = gr.Chatbot(
+                type="messages",
+                height=520,
+                label="Conversation",
+            )
+
             save_status = gr.Markdown("")
+
             with gr.Row(equal_height=True):
                 message = gr.Textbox(
                     placeholder="Écris ton message à GHOST IA...",
@@ -181,21 +406,93 @@ def build_app():
                     show_label=False,
                     container=True,
                 )
-                send_button = gr.Button("Envoyer", variant="primary", scale=1, min_width=110)
 
-        screen = [session, conv_id, auth_status, auth_box, chat_box, who, conv_dd, chatbot, save_status, stored]
-        login_button.click(do_login, [email, password], screen)
-        signup_button.click(do_signup, [email, password], screen)
-        guest_button.click(do_guest, None, screen)
-        logout_button.click(do_logout, None, screen)
-        app.load(restore, stored, screen)
+                send_button = gr.Button(
+                    "Envoyer",
+                    variant="primary",
+                    scale=1,
+                    min_width=110,
+                )
 
-        new_button.click(new_chat, None, [conv_id, chatbot, conv_dd, save_status])
-        conv_dd.input(open_chat, [conv_dd, session], [conv_id, chatbot, save_status])
+        # Sorties communes des fonctions de connexion
+        screen = [
+            session,
+            conv_id,
+            auth_status,
+            welcome_box,
+            auth_box,
+            chat_box,
+            who,
+            conv_dd,
+            chatbot,
+            save_status,
+            stored,
+        ]
+
+        start_button.click(
+            lambda: show_next_screen(accounts_on),
+            outputs=[welcome_box, auth_box, chat_box],
+        )
+
+        login_button.click(
+            do_login,
+            inputs=[email, password],
+            outputs=screen,
+        )
+
+        signup_button.click(
+            do_signup,
+            inputs=[email, password],
+            outputs=screen,
+        )
+
+        guest_button.click(
+            do_guest,
+            outputs=screen,
+        )
+
+        logout_button.click(
+            do_logout,
+            outputs=screen,
+        )
+
+        app.load(
+            restore,
+            inputs=stored,
+            outputs=screen,
+        )
+
+        new_button.click(
+            new_chat,
+            outputs=[conv_id, chatbot, conv_dd, save_status],
+        )
+
+        conv_dd.input(
+            open_chat,
+            inputs=[conv_dd, session],
+            outputs=[conv_id, chatbot, save_status],
+        )
 
         send_inputs = [message, chatbot, session, conv_id]
-        send_outputs = [message, chatbot, conv_id, conv_dd, save_status]
-        send_button.click(respond, send_inputs, send_outputs)
-        message.submit(respond, send_inputs, send_outputs)
+
+        send_outputs = [
+            message,
+            chatbot,
+            conv_id,
+            conv_dd,
+            save_status,
+        ]
+
+        send_button.click(
+            respond,
+            inputs=send_inputs,
+            outputs=send_outputs,
+        )
+
+        message.submit(
+            respond,
+            inputs=send_inputs,
+            outputs=send_outputs,
+        )
 
     return app
