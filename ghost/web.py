@@ -43,14 +43,25 @@ def respond(message, history, session, conv_id):
     if session:
         try:
             if not conv_id:
-                conv_id = _accounts.create_conversation(session, text)
+                conv_id = _accounts.create_conversation(session, "Discussion en cours")
+
+            _accounts.save_message(session, conv_id, "user", text)
+            _accounts.save_message(session, conv_id, "assistant", answer)
+
+            # Tant que le titre est provisoire, GHOST cherche le vrai sujet.
+            try:
+                current_title = _accounts.get_conversation_title(session, conv_id)
+                if current_title == "Discussion en cours" and _engine is not None:
+                    smart_title = _engine.generate_title(updated_history)
+                    if smart_title:
+                        _accounts.update_conversation_title(session, conv_id, smart_title)
                 dropdown = gr.update(
                     choices=_accounts.list_conversations(session),
                     value=conv_id,
                 )
-
-            _accounts.save_message(session, conv_id, "user", text)
-            _accounts.save_message(session, conv_id, "assistant", answer)
+            except Exception as title_exc:
+                # Un échec de titre ne doit jamais empêcher la sauvegarde des messages.
+                print(f"[GHOST TITLE SAVE ERROR] {type(title_exc).__name__}: {title_exc}")
 
         except AccountError as exc:
             print(f"[GHOST SAVE ERROR] {exc}")
