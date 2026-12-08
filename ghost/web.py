@@ -1,4 +1,3 @@
-
 """Interface web de GHOST IA avec accueil, comptes et discussions sauvegardées."""
 
 import gradio as gr
