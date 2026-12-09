@@ -1,5 +1,7 @@
 """Interface web de GHOST IA avec accueil, comptes et discussions sauvegardées."""
 
+import os
+
 import gradio as gr
 
 from ghost.accounts import AccountError, Accounts
@@ -295,7 +297,11 @@ def build_app():
 
         session = gr.State(None)
         conv_id = gr.State(None)
-        stored = gr.BrowserState(None)
+        stored = gr.BrowserState(
+            None,
+            storage_key="ghost_session",
+            secret=os.getenv("GHOST_SESSION_SECRET"),
+        )
 
         # ÉCRAN D'ACCUEIL
         with gr.Column(
