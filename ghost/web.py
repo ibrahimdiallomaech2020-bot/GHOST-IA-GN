@@ -127,6 +127,7 @@ def _show_chat(session, who, choices, show_list):
         [],
         "",
         session,
+        gr.update(visible=True),   # Panneau latéral
     )
 
 
@@ -135,6 +136,7 @@ def _stay(status):
         gr.update(),
         gr.update(),
         status,
+        gr.update(),
         gr.update(),
         gr.update(),
         gr.update(),
@@ -203,6 +205,7 @@ def do_logout():
         [],
         "",
         None,
+        gr.update(visible=False),
     )
 
 
@@ -345,6 +348,27 @@ def build_app():
             secret=os.getenv("GHOST_SESSION_SECRET"),
         )
 
+        # PANNEAU LATÉRAL (comme Claude) : discussions, nouvelle discussion, compte
+        with gr.Sidebar(open=False, width=300):
+            with gr.Column(visible=False) as side_box:
+                new_button = gr.Button(
+                    "➕ Nouvelle discussion",
+                    variant="primary",
+                )
+                conv_dd = gr.Dropdown(
+                    choices=[],
+                    value=None,
+                    label="Mes discussions",
+                    interactive=True,
+                    visible=False,
+                )
+                gr.Markdown("### Mon compte")
+                who = gr.Markdown("")
+                logout_button = gr.Button(
+                    "Se déconnecter",
+                    visible=accounts_on,
+                )
+
         # ÉCRAN D'ACCUEIL
         with gr.Column(
             visible=True,
@@ -424,33 +448,9 @@ def build_app():
             elem_classes=["ghost-chat"],
         ) as chat_box:
 
-            with gr.Row():
-                who = gr.Markdown("")
-                logout_button = gr.Button(
-                    "Se déconnecter",
-                    size="sm",
-                    visible=accounts_on,
-                )
-
-            with gr.Row():
-                conv_dd = gr.Dropdown(
-                    choices=[],
-                    value=None,
-                    label="Mes discussions",
-                    interactive=True,
-                    visible=False,
-                    scale=4,
-                )
-
-                new_button = gr.Button(
-                    "➕ Nouvelle discussion",
-                    size="sm",
-                    scale=1,
-                )
-
             chatbot = gr.Chatbot(
                 type="messages",
-                height=520,
+                height="62vh",
                 label="Conversation",
             )
 
@@ -485,6 +485,7 @@ def build_app():
             chatbot,
             save_status,
             stored,
+            side_box,
         ]
 
         start_button.click(
