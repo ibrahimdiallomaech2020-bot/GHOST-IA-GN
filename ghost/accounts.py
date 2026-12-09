@@ -1,6 +1,7 @@
 """Comptes et sauvegarde des discussions de GHOST IA (Supabase, via requests)."""
 
 import os
+from datetime import datetime, timezone
 from typing import Any
 
 import requests
@@ -168,3 +169,17 @@ class Accounts:
             session, "POST", "messages",
             body={"conversation_id": conversation_id, "role": role, "content": content},
         )
+
+    def count_user_messages_today(self, session: dict) -> int:
+        """Nombre de messages envoyés par cet utilisateur depuis minuit (heure UTC)."""
+        start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        rows = self._rest(
+            session, "GET", "messages",
+            params={
+                "select": "id",
+                "role": "eq.user",
+                "created_at": f"gte.{start.isoformat()}",
+                "limit": "1000",
+            },
+        )
+        return len(rows)
