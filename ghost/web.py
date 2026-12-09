@@ -1,6 +1,7 @@
 """Interface web de GHOST IA avec accueil, comptes et discussions sauvegardées."""
 
 import os
+from datetime import datetime, timezone
 
 import gradio as gr
 
@@ -11,6 +12,30 @@ from ghost.engine import GhostEngine
 
 _engine = None
 _accounts = Accounts()
+
+# Limites de messages par jour (modifiables dans Render, sans toucher au code).
+# GHOST_DAILY_LIMIT : par compte. GHOST_GUEST_LIMIT : total pour tous les invités.
+def _int_env(name, default):
+    try:
+        return max(1, int(os.getenv(name, "").strip()))
+    except ValueError:
+        return default
+
+
+DAILY_LIMIT = _int_env("GHOST_DAILY_LIMIT", 30)
+GUEST_LIMIT = _int_env("GHOST_GUEST_LIMIT", 20)
+_guest_count = {"day": "", "n": 0}
+
+
+def _guest_allowed():
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if _guest_count["day"] != today:
+        _guest_count["day"] = today
+        _guest_count["n"] = 0
+    if _guest_count["n"] >= GUEST_LIMIT:
+        return False
+    _guest_count["n"] += 1
+    return True
 
 # Logo actuel : ne pas modifier ce fichier.
 LOGO = "file_00000000569c81f4b03ae3e30b4075fa.png"
@@ -23,6 +48,23 @@ def respond(message, history, session, conv_id):
 
     if not isinstance(message, str) or not message.strip():
         return "", history, conv_id, gr.update(), ""
+
+    # Limite quotidienne : protège le quota Gemini partagé par tout le monde.
+    if session:
+        try:
+            if _accounts.count_user_messages_today(session) >= DAILY_LIMIT:
+                return (
+                    message, history, conv_id, gr.update(),
+                    f"⚠️ Tu as atteint ta limite de {DAILY_LIMIT} messages aujourd'hui. Reviens demain.",
+                )
+        except AccountError as exc:
+            # Si le compteur échoue, on ne bloque pas l'utilisateur.
+            print(f"[GHOST LIMIT ERROR] {exc}")
+    elif not _guest_allowed():
+        return (
+            message, history, conv_id, gr.update(),
+            "⚠️ La limite des invités est atteinte aujourd'hui. Crée un compte ou reviens demain.",
+        )
 
     try:
         if _engine is None:
