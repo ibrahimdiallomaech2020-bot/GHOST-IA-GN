@@ -41,30 +41,47 @@ def _guest_allowed():
 LOGO = "file_00000000569c81f4b03ae3e30b4075fa.png"
 
 
+THINKING = "💭 Ghost est en train de réfléchir…"
+
+
 def respond(message, history, session, conv_id):
     global _engine
 
     history = history or []
 
     if not isinstance(message, str) or not message.strip():
-        return "", history, conv_id, gr.update(), ""
+        yield gr.update(), gr.update(), gr.update(), gr.update(), gr.update()
+        return
 
     # Limite quotidienne : protège le quota Gemini partagé par tout le monde.
     if session:
         try:
             if _accounts.count_user_messages_today(session) >= DAILY_LIMIT:
-                return (
+                yield (
                     message, history, conv_id, gr.update(),
                     f"⚠️ Tu as atteint ta limite de {DAILY_LIMIT} messages aujourd'hui. Reviens demain.",
                 )
+                return
         except AccountError as exc:
             # Si le compteur échoue, on ne bloque pas l'utilisateur.
             print(f"[GHOST LIMIT ERROR] {exc}")
     elif not _guest_allowed():
-        return (
+        yield (
             message, history, conv_id, gr.update(),
             "⚠️ La limite des invités est atteinte aujourd'hui. Crée un compte ou reviens demain.",
         )
+        return
+
+    # 1) Le message part tout de suite et Ghost montre qu'il réfléchit.
+    text = message.strip()
+    asked = history + [{"role": "user", "content": text}]
+    yield (
+        gr.update(value="", interactive=False),
+        asked + [{"role": "assistant", "content": THINKING}],
+        conv_id,
+        gr.update(),
+        "",
+    )
 
     try:
         if _engine is None:
@@ -74,12 +91,9 @@ def respond(message, history, session, conv_id):
         print(f"[GHOST WEB ERROR] {type(exc).__name__}: {exc}")
         answer = f"Impossible de démarrer le moteur : {exc}"
 
-    text = message.strip()
-
-    updated_history = history + [
-        {"role": "user", "content": text},
-        {"role": "assistant", "content": answer},
-    ]
+    # 2) La réponse remplace « en train de réfléchir ».
+    updated_history = asked + [{"role": "assistant", "content": answer}]
+    yield gr.update(), updated_history, conv_id, gr.update(), ""
 
     dropdown = gr.update()
     warning = ""
@@ -110,8 +124,12 @@ def respond(message, history, session, conv_id):
         except AccountError as exc:
             print(f"[GHOST SAVE ERROR] {exc}")
             warning = f"⚠️ Discussion non sauvegardée : {exc}"
+        except Exception as exc:
+            print(f"[GHOST SAVE ERROR] {type(exc).__name__}: {exc}")
+            warning = "⚠️ Discussion non sauvegardée."
 
-    return "", updated_history, conv_id, dropdown, warning
+    # 3) On peut de nouveau écrire.
+    yield gr.update(value="", interactive=True), updated_history, conv_id, dropdown, warning
 
 
 def _show_chat(session, who, choices, show_list):
@@ -338,6 +356,66 @@ button.primary {
     background: linear-gradient(100deg, #1976ff, #783bff) !important;
     border: none !important;
 }
+
+/* Pied de page : on cache celui de Gradio et on affiche celui de GHOST. */
+footer {
+    display: none !important;
+}
+
+.ghost-footer {
+    text-align: center;
+    color: #9eb4df;
+    font-size: 13px;
+    line-height: 1.6;
+    padding: 8px 0 12px;
+}
+"""
+
+
+# Bouton micro : la reconnaissance vocale se fait dans le navigateur du téléphone.
+MIC_JS = """
+() => {
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Speech) {
+        alert("Le micro n'est pas disponible sur ce navigateur. Essaie avec Chrome.");
+        return;
+    }
+    if (window.ghostMic) { window.ghostMic.stop(); return; }
+
+    const box = document.querySelector("#ghost-message textarea");
+    const button = document.querySelector("#ghost-mic");
+    if (!box || box.disabled) return;
+
+    const mic = new Speech();
+    mic.lang = "fr-FR";
+    mic.interimResults = true;
+    mic.continuous = false;
+    const before = box.value.trim();
+
+    const write = (text) => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+        setter.call(box, text);
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+
+    mic.onresult = (event) => {
+        const said = Array.from(event.results).map((r) => r[0].transcript).join("");
+        write((before ? before + " " : "") + said);
+    };
+    mic.onerror = (event) => {
+        if (event.error === "not-allowed") alert("Autorise le micro pour ce site, puis réessaie.");
+        else if (event.error !== "no-speech" && event.error !== "aborted")
+            alert("Le micro a échoué (" + event.error + ").");
+    };
+    mic.onend = () => {
+        window.ghostMic = null;
+        if (button) button.textContent = "🎤";
+    };
+
+    window.ghostMic = mic;
+    if (button) button.textContent = "⏹️";
+    mic.start();
+}
 """
 
 
@@ -480,6 +558,14 @@ def build_app():
                     scale=5,
                     show_label=False,
                     container=True,
+                    elem_id="ghost-message",
+                )
+
+                mic_button = gr.Button(
+                    "🎤",
+                    elem_id="ghost-mic",
+                    scale=0,
+                    min_width=60,
                 )
 
                 send_button = gr.Button(
@@ -488,6 +574,16 @@ def build_app():
                     scale=1,
                     min_width=110,
                 )
+
+        # PIED DE PAGE
+        gr.HTML(
+            """
+            <div class="ghost-footer">
+                <strong>GHOST IA GN</strong> · Créé en Guinée 🇬🇳<br>
+                Ghost peut se tromper : vérifie les informations importantes.
+            </div>
+            """
+        )
 
         # Sorties communes des fonctions de connexion
         screen = [
@@ -548,6 +644,8 @@ def build_app():
             outputs=[conv_id, chatbot, save_status],
         )
 
+        mic_button.click(None, js=MIC_JS)
+
         send_inputs = [message, chatbot, session, conv_id]
 
         send_outputs = [
@@ -562,12 +660,14 @@ def build_app():
             respond,
             inputs=send_inputs,
             outputs=send_outputs,
+            show_progress="hidden",
         )
 
         message.submit(
             respond,
             inputs=send_inputs,
             outputs=send_outputs,
+            show_progress="hidden",
         )
 
     return app
