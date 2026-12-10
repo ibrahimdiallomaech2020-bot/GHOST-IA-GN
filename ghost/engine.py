@@ -2,8 +2,9 @@
 
 import os
 import time
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -99,6 +100,35 @@ def _error_message(status: int) -> str:
     if status == 429 or status >= 500:
         return BUSY_MESSAGE
     return f"GHOST IA a un problème technique (code {status}). Réessaie plus tard."
+
+
+CITIES = (
+    ("Guinée (Conakry)", "Africa/Conakry"),
+    ("Paris", "Europe/Paris"),
+    ("Londres", "Europe/London"),
+    ("New York", "America/New_York"),
+    ("Montréal", "America/Toronto"),
+    ("Dubaï", "Asia/Dubai"),
+    ("Pékin et Hong Kong", "Asia/Hong_Kong"),
+    ("Tokyo", "Asia/Tokyo"),
+)
+
+
+def _time_note() -> str:
+    """Donne à Ghost l'heure réelle au moment du message."""
+    now = datetime.now(timezone.utc)
+    lines = [f"Heure UTC au moment de ce message : {now:%d/%m/%Y %H:%M}."]
+    for city, zone in CITIES:
+        try:
+            lines.append(f"- {city} : {now.astimezone(ZoneInfo(zone)):%d/%m/%Y %H:%M}")
+        except Exception:
+            continue
+    lines.append(
+        "Pour l'heure, utilise uniquement ces valeurs (pour un autre lieu, calcule à partir "
+        "de l'heure UTC). N'invente jamais une heure et ignore les heures données plus tôt "
+        "dans la conversation."
+    )
+    return "\n".join(lines)
 
 
 def _history_items(history: list | None) -> list[tuple[str, str]]:
@@ -211,7 +241,7 @@ class GhostEngine:
 
     def _search_reply(self, message: str, history: list | None) -> str | None:
         """Essaie une réponse avec recherche web. Renvoie None si ça échoue."""
-        today = f"Date d'aujourd'hui : {date.today():%d/%m/%Y}."
+        today = f"Date d'aujourd'hui : {date.today():%d/%m/%Y}.\n{_time_note()}"
         lines = [BASE_PROMPT.strip(), WEB_NOTE.strip(), FACTS_NOTE.strip(), today]
         past = _history_items(history)
         if past:
@@ -262,7 +292,7 @@ class GhostEngine:
         return answer
 
     def _plain_reply(self, message: str, history: list | None) -> str:
-        today = f"\nDate d'aujourd'hui : {date.today():%d/%m/%Y}."
+        today = f"\nDate d'aujourd'hui : {date.today():%d/%m/%Y}.\n{_time_note()}"
         messages = [{"role": "system", "content": BASE_PROMPT + NO_WEB_NOTE + FACTS_NOTE + today}]
         for role, content in _history_items(history):
             messages.append({"role": role, "content": content})
