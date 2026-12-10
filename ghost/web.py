@@ -308,13 +308,30 @@ CSS = """
     font-weight: bold !important;
 }
 
-.ghost-auth, .ghost-chat {
+.ghost-auth {
     max-width: 650px !important;
     margin: auto !important;
     padding: 20px !important;
     background: #101a35 !important;
     border: 1px solid #283b68 !important;
     border-radius: 18px !important;
+}
+
+/* Discussion en plein écran : plus de cadre ni de grandes marges. */
+.gradio-container {
+    max-width: 100% !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+}
+
+.ghost-chat {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 4px !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
 }
 
 button.primary {
@@ -450,7 +467,7 @@ def build_app():
 
             chatbot = gr.Chatbot(
                 type="messages",
-                height=520,
+                height="72vh",
                 label="Conversation",
             )
 
