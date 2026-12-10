@@ -1,6 +1,7 @@
 """Moteur conversationnel de GHOST IA (API Gemini, avec recherche web)."""
 
 import os
+import time
 from datetime import date
 from typing import Any
 
@@ -11,6 +12,9 @@ from ghost.config import MAX_HISTORY_MESSAGES, TEMPERATURE
 API_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 SEARCH_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 DEFAULT_MODEL = "gemini-3.5-flash"
+# Modèle de secours, utilisé quand le modèle principal est surchargé.
+FALLBACK_MODEL = "gemini-3.5-flash-lite"
+BUSY_MESSAGE = "GHOST IA est très demandé en ce moment. Réessaie dans un instant."
 
 BASE_PROMPT = """
 Tu es GHOST IA, un assistant d'intelligence artificielle généraliste.
@@ -87,16 +91,11 @@ def _to_text(content: Any) -> str:
     return ""
 
 
-def _error_message(status: int, model: str) -> str:
-    if status in (400, 401, 403):
-        return f"Google a refusé la demande (HTTP {status}). Vérifie la clé GEMINI_API_KEY."
-    if status == 404:
-        return f"Modèle introuvable : {model}."
-    if status == 429:
-        return "Limite gratuite atteinte (429). Réessaie plus tard."
-    if status >= 500:
-        return f"Google est momentanément indisponible (HTTP {status}). Réessaie."
-    return f"La demande a échoué (HTTP {status})."
+def _error_message(status: int) -> str:
+    """Message simple pour l'utilisateur (le détail technique reste dans les Logs)."""
+    if status == 429 or status >= 500:
+        return BUSY_MESSAGE
+    return f"GHOST IA a un problème technique (code {status}). Réessaie plus tard."
 
 
 def _history_items(history: list | None) -> list[tuple[str, str]]:
@@ -266,24 +265,38 @@ class GhostEngine:
             messages.append({"role": role, "content": content})
         messages.append({"role": "user", "content": message.strip()})
 
-        try:
-            response = requests.post(
-                API_URL,
-                headers={"Authorization": f"Bearer {self.key}"},
-                json={
-                    "model": self.model,
-                    "messages": messages,
-                    "temperature": TEMPERATURE,
-                },
-                timeout=90,
-            )
-            if response.status_code != 200:
-                print(f"[GHOST ENGINE ERROR] HTTP {response.status_code}: {response.text[:500]}")
-                return _error_message(response.status_code, self.model)
-            answer = _to_text(response.json()["choices"][0]["message"].get("content"))
-            return answer or "Le modèle n'a pas renvoyé de texte."
-        except requests.Timeout:
-            return "Google n'a pas répondu à temps. Réessaie."
-        except Exception as exc:
-            print(f"[GHOST ENGINE ERROR] {type(exc).__name__}")
-            return "La connexion au modèle a échoué."
+        # 1) modèle principal, 2) deuxième essai, 3) modèle de secours.
+        status = 503
+        skip_main = False
+        for model, pause in ((self.model, 0), (self.model, 2), (FALLBACK_MODEL, 1)):
+            if skip_main and model == self.model:
+                continue
+            time.sleep(pause)
+            try:
+                response = requests.post(
+                    API_URL,
+                    headers={"Authorization": f"Bearer {self.key}"},
+                    json={
+                        "model": model,
+                        "messages": messages,
+                        "temperature": TEMPERATURE,
+                    },
+                    timeout=45,
+                )
+                status = response.status_code
+                if status == 200:
+                    answer = _to_text(response.json()["choices"][0]["message"].get("content"))
+                    return answer or "Le modèle n'a pas renvoyé de texte."
+                print(f"[GHOST ENGINE ERROR] {model} HTTP {status}: {response.text[:500]}", flush=True)
+                if status in (400, 401, 403):
+                    break  # problème de clé ou de demande : inutile de réessayer
+                if status in (404, 429):
+                    skip_main = True  # passer directement au modèle de secours
+            except requests.Timeout:
+                print(f"[GHOST ENGINE ERROR] {model} : délai dépassé", flush=True)
+                status = 503
+                skip_main = True
+            except Exception as exc:
+                print(f"[GHOST ENGINE ERROR] {model} : {type(exc).__name__}", flush=True)
+                status = 503
+        return _error_message(status)
