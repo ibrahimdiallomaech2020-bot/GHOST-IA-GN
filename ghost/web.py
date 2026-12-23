@@ -271,186 +271,101 @@ def show_next_screen(accounts_on):
 
 CSS = """
 :root {
-    --ghost-bg: #080812;
-    --ghost-panel: #11111f;
-    --ghost-panel-2: #19172b;
-    --ghost-purple: #8b5cf6;
-    --ghost-blue: #4f8cff;
-    --ghost-text: #f5f3ff;
-    --ghost-muted: #aaa5c0;
+  --g-bg:#050313; --g-purple:#7800ff; --g-blue:#075bff;
+  --g-text:#f8f5ff; --g-muted:#c4b8f4;
 }
-
+html, body { background:#050313 !important; }
 .gradio-container {
-    background:
-        radial-gradient(ellipse at 50% -10%, #24204a 0%, #101020 36%, #080812 78%) !important;
-    color: var(--ghost-text) !important;
-    max-width: 100% !important;
-    padding: 8px 10px 12px !important;
+  width:100% !important; max-width:100% !important; min-height:100dvh !important;
+  padding:0 !important; margin:0 !important; color:var(--g-text) !important;
+  background:
+    radial-gradient(ellipse at 100% 30%, rgba(0,68,255,.22), transparent 32%),
+    radial-gradient(ellipse at 0% 55%, rgba(116,0,255,.22), transparent 38%),
+    radial-gradient(ellipse at 55% 100%, rgba(70,0,180,.20), transparent 42%),
+    #050313 !important;
 }
-
+.gradio-container .main { padding:0 !important; }
 .ghost-chat {
-    max-width: 100% !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: transparent !important;
-    border: none !important;
-    border-radius: 0 !important;
-    gap: 10px !important;
+  width:100% !important; max-width:none !important; min-height:100dvh !important;
+  height:100dvh !important; margin:0 !important; padding:0 12px 10px !important;
+  box-sizing:border-box !important; display:flex !important; flex-direction:column !important;
+  gap:0 !important; background:transparent !important; border:0 !important; border-radius:0 !important;
 }
-
 .ghost-header {
-    align-items: center !important;
-    border-bottom: 1px solid #ffffff18 !important;
-    padding: 7px 2px 12px !important;
-    margin-bottom: 4px !important;
+  flex:0 0 auto !important; width:100% !important; align-items:center !important;
+  min-height:88px !important; padding:9px 4px 12px !important; margin:0 0 8px !important;
+  border-bottom:1px solid rgba(130,55,255,.55) !important;
+  box-shadow:0 8px 24px -18px #8b00ff !important; gap:10px !important;
 }
-
-.ghost-brand {
-    color: #fff !important;
-    font-size: 21px !important;
-    font-weight: 800 !important;
-    letter-spacing: .3px !important;
-}
-
-.ghost-subtitle {
-    color: #aaa5c0 !important;
-    font-size: 12px !important;
-}
-
+.ghost-brand { color:#fff !important; font-size:25px !important; font-weight:800 !important; line-height:1.1 !important; }
+.ghost-subtitle { color:#c7b9ff !important; font-size:13px !important; }
 .ghost-icon-btn button {
-    background: #1b1930 !important;
-    color: #d8caff !important;
-    border: 1px solid #44346b !important;
-    border-radius: 13px !important;
-    min-width: 44px !important;
-    min-height: 43px !important;
-    font-size: 19px !important;
+  width:48px !important; height:48px !important; min-width:48px !important;
+  background:rgba(17,10,44,.88) !important; color:#fff !important;
+  border:1px solid #5130a2 !important; border-radius:15px !important; font-size:23px !important;
+  box-shadow:0 0 16px rgba(101,0,255,.18) !important;
 }
-
-.ghost-menu {
-    background: linear-gradient(145deg, #17152a, #10101c) !important;
-    border: 1px solid #44346b !important;
-    border-radius: 17px !important;
-    padding: 12px !important;
+.ghost-menu, .ghost-settings {
+  flex:0 0 auto !important; background:rgba(19,12,49,.97) !important;
+  border:1px solid #6730d9 !important; border-radius:18px !important; padding:12px !important;
+  box-shadow:0 0 24px rgba(112,0,255,.22) !important; z-index:5 !important;
 }
-
-.ghost-menu-title {
-    color: #d9c8ff !important;
-    font-weight: 750 !important;
-    font-size: 16px !important;
-}
-
-.ghost-menu button, .ghost-settings button {
-    border-radius: 12px !important;
-}
-
-.ghost-settings {
-    background: #151426 !important;
-    border: 1px solid #44346b !important;
-    border-radius: 16px !important;
-    padding: 14px !important;
-}
-
-.ghost-settings h3 {
-    color: #d9c8ff !important;
-}
-
+.ghost-menu-title, .ghost-settings h3 { color:#e4d5ff !important; }
+.ghost-menu button, .ghost-settings button { border-radius:12px !important; }
 #ghost-chatbot {
-    border: 1px solid #29243f !important;
-    border-radius: 18px !important;
-    background: rgba(14, 13, 26, .88) !important;
-    overflow: hidden !important;
+  flex:1 1 auto !important; min-height:0 !important; height:auto !important;
+  width:100% !important; margin:0 !important; padding:4px 0 10px !important;
+  border:0 !important; border-radius:0 !important; background:transparent !important;
+  overflow-y:auto !important; box-shadow:none !important;
 }
-
-#ghost-chatbot .message {
-    border-radius: 17px !important;
+#ghost-chatbot .message, #ghost-chatbot .bubble {
+  border-radius:22px !important; padding:13px 16px !important;
+  color:#fff !important; border:1px solid rgba(150,105,255,.22) !important;
 }
-
+#ghost-chatbot .message.user, #ghost-chatbot [data-testid*="user"] {
+  background:linear-gradient(115deg,#6d00ee,#3900c8) !important;
+}
+#ghost-chatbot .message.bot, #ghost-chatbot [data-testid*="assistant"] {
+  background:rgba(35,25,76,.94) !important;
+}
+.ghost-chat > .wrap, .ghost-chat .form { background:transparent !important; }
+.ghost-chat > .form, .ghost-chat .row:has(#ghost-message) {
+  flex:0 0 auto !important; width:100% !important; margin:0 !important;
+  padding:8px !important; gap:8px !important; align-items:center !important;
+  border:1px solid #6324d9 !important; border-radius:30px !important;
+  background:rgba(15,8,43,.97) !important;
+  box-shadow:0 0 18px rgba(100,0,255,.24), inset 0 0 16px rgba(68,0,150,.12) !important;
+}
+#ghost-message { flex:1 1 auto !important; min-width:0 !important; }
 #ghost-message textarea {
-    background: #171528 !important;
-    color: #fff !important;
-    border: 1px solid #4b3a78 !important;
-    border-radius: 16px !important;
+  min-height:48px !important; max-height:110px !important; padding:12px 14px !important;
+  background:#100b2c !important; color:#fff !important; border:1px solid #6428d9 !important;
+  border-radius:23px !important; font-size:16px !important;
 }
-
-#ghost-message textarea:focus {
-    border-color: #9b72ff !important;
-    box-shadow: 0 0 0 1px #9b72ff55 !important;
+#ghost-message textarea::placeholder { color:#bcb0e7 !important; opacity:1 !important; }
+#ghost-message textarea:focus { border-color:#a34dff !important; box-shadow:0 0 0 1px #a34dff66 !important; }
+#ghost-mic button, .ghost-send button {
+  min-width:48px !important; width:48px !important; height:48px !important;
+  border:0 !important; border-radius:50% !important; color:#fff !important;
+  background:linear-gradient(135deg,#9b00ff,#4d00e8) !important;
+  font-size:21px !important; box-shadow:0 0 15px rgba(116,0,255,.35) !important;
 }
-
-.ghost-send button {
-    background: linear-gradient(115deg, #526dff, #963fff) !important;
-    color: #fff !important;
-    border: 0 !important;
-    border-radius: 15px !important;
-    font-weight: 700 !important;
-    min-height: 50px !important;
-}
-
-button.primary {
-    background: linear-gradient(115deg, #526dff, #963fff) !important;
-    border: none !important;
-}
-
-.ghost-welcome {
-    max-width: 560px !important;
-    margin: auto !important;
-    text-align: center !important;
-    padding: 22px 18px 30px !important;
-}
-.ghost-welcome h1 {
-    color: #ffffff !important;
-    font-size: 32px !important;
-    font-weight: 750 !important;
-    text-align: center !important;
-}
-.ghost-welcome p {
-    color: #c8d5f5 !important;
-    font-size: 16px !important;
-    text-align: center !important;
-}
-.ghost-tagline {
-    color: #a78bfa;
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-align: center;
-    margin-top: 12px;
-    margin-bottom: 18px;
-}
-.ghost-planet {
-    height: 125px;
-    max-width: 430px;
-    margin: 25px auto 15px;
-    border-radius: 50% 50% 0 0;
-    background: radial-gradient(ellipse at 50% 100%, #d9eaff 0%, #589cff 8%, #5634aa 27%, #111c50 53%, transparent 72%);
-    box-shadow: 0 -8px 35px #8b5cf688;
-}
-.ghost-start button {
-    background: linear-gradient(100deg, #526dff, #963fff) !important;
-    color: white !important;
-    border: none !important;
-    border-radius: 16px !important;
-    min-height: 55px !important;
-    font-size: 18px !important;
-    font-weight: bold !important;
-}
-.ghost-auth {
-    max-width: 650px !important;
-    margin: auto !important;
-    padding: 20px !important;
-    background: #10101f !important;
-    border: 1px solid #44346b !important;
-    border-radius: 18px !important;
-}
-footer { display: none !important; }
-.ghost-footer {
-    text-align: center;
-    color: #8e89a8;
-    font-size: 12px;
-    line-height: 1.6;
-    padding: 8px 0 12px;
+button.primary { background:linear-gradient(115deg,#7900ff,#075bff) !important; border:0 !important; }
+.ghost-welcome { max-width:560px !important; margin:auto !important; text-align:center !important; padding:22px 18px 30px !important; }
+.ghost-welcome h1 { color:#fff !important; font-size:32px !important; font-weight:750 !important; }
+.ghost-welcome p { color:#c8d5f5 !important; font-size:16px !important; }
+.ghost-tagline { color:#a78bfa; font-size:17px; font-weight:700; letter-spacing:2px; text-align:center; margin:12px 0 18px; }
+.ghost-planet { height:125px; max-width:430px; margin:25px auto 15px; border-radius:50% 50% 0 0; background:radial-gradient(ellipse at 50% 100%,#d9eaff 0%,#589cff 8%,#5634aa 27%,#111c50 53%,transparent 72%); box-shadow:0 -8px 35px #8b5cf688; }
+.ghost-start button { background:linear-gradient(100deg,#7900ff,#075bff) !important; color:white !important; border:0 !important; border-radius:16px !important; min-height:55px !important; font-size:18px !important; font-weight:bold !important; }
+.ghost-auth { max-width:650px !important; margin:auto !important; padding:20px !important; background:#100b2c !important; border:1px solid #6324d9 !important; border-radius:18px !important; }
+footer { display:none !important; }
+.ghost-footer { display:none !important; }
+@media (max-width:600px) {
+ .gradio-container { overflow:hidden !important; }
+ .ghost-chat { padding-left:9px !important; padding-right:9px !important; }
+ .ghost-header { min-height:78px !important; }
+ .ghost-brand { font-size:23px !important; }
+ #ghost-chatbot { padding-left:0 !important; padding-right:0 !important; }
 }
 """
 
@@ -612,8 +527,8 @@ def build_app():
                     min_width=48,
                 )
                 with gr.Column(scale=8, min_width=100, elem_classes=["ghost-brand-wrap"]):
-                    gr.Markdown("**GHOST IA**", elem_classes=["ghost-brand"])
-                    gr.Markdown("Votre assistant intelligent", elem_classes=["ghost-subtitle"])
+                    gr.Markdown("**Ghost ✦**", elem_classes=["ghost-brand"])
+                    gr.Markdown("Votre assistant IA intelligent", elem_classes=["ghost-subtitle"])
                 settings_button = gr.Button(
                     "⚙️",
                     size="sm",
@@ -656,7 +571,7 @@ def build_app():
 
             chatbot = gr.Chatbot(
                 type="messages",
-                height="72vh",
+                height="calc(100dvh - 185px)",
                 label="",
                 elem_id="ghost-chatbot",
             )
@@ -665,8 +580,8 @@ def build_app():
 
             with gr.Row(equal_height=True):
                 message = gr.Textbox(
-                    placeholder="Écris ton message à GHOST...",
-                    lines=2,
+                    placeholder="Écrivez votre message...",
+                    lines=1,
                     scale=5,
                     show_label=False,
                     container=True,
@@ -690,7 +605,7 @@ def build_app():
         gr.HTML(
             """
             <div class="ghost-footer">
-                <strong>GHOST IA GN</strong> · Créé en Guinée 🇬🇳<br>
+                <strong>GHOST IA </strong> · Créé en Guinée 🇬🇳<br>
                 Ghost peut se tromper : vérifie les informations importantes.
             </div>
             """
