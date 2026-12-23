@@ -270,10 +270,127 @@ def show_next_screen(accounts_on):
 
 
 CSS = """
+:root {
+    --ghost-bg: #080812;
+    --ghost-panel: #11111f;
+    --ghost-panel-2: #19172b;
+    --ghost-purple: #8b5cf6;
+    --ghost-blue: #4f8cff;
+    --ghost-text: #f5f3ff;
+    --ghost-muted: #aaa5c0;
+}
+
 .gradio-container {
     background:
-        radial-gradient(ellipse at 50% 30%, #17275a 0%, #090f27 45%, #040713 100%) !important;
-    color: #ffffff !important;
+        radial-gradient(ellipse at 50% -10%, #24204a 0%, #101020 36%, #080812 78%) !important;
+    color: var(--ghost-text) !important;
+    max-width: 100% !important;
+    padding: 8px 10px 12px !important;
+}
+
+.ghost-chat {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    gap: 10px !important;
+}
+
+.ghost-header {
+    align-items: center !important;
+    border-bottom: 1px solid #ffffff18 !important;
+    padding: 7px 2px 12px !important;
+    margin-bottom: 4px !important;
+}
+
+.ghost-brand {
+    color: #fff !important;
+    font-size: 21px !important;
+    font-weight: 800 !important;
+    letter-spacing: .3px !important;
+}
+
+.ghost-subtitle {
+    color: #aaa5c0 !important;
+    font-size: 12px !important;
+}
+
+.ghost-icon-btn button {
+    background: #1b1930 !important;
+    color: #d8caff !important;
+    border: 1px solid #44346b !important;
+    border-radius: 13px !important;
+    min-width: 44px !important;
+    min-height: 43px !important;
+    font-size: 19px !important;
+}
+
+.ghost-menu {
+    background: linear-gradient(145deg, #17152a, #10101c) !important;
+    border: 1px solid #44346b !important;
+    border-radius: 17px !important;
+    padding: 12px !important;
+}
+
+.ghost-menu-title {
+    color: #d9c8ff !important;
+    font-weight: 750 !important;
+    font-size: 16px !important;
+}
+
+.ghost-menu button, .ghost-settings button {
+    border-radius: 12px !important;
+}
+
+.ghost-settings {
+    background: #151426 !important;
+    border: 1px solid #44346b !important;
+    border-radius: 16px !important;
+    padding: 14px !important;
+}
+
+.ghost-settings h3 {
+    color: #d9c8ff !important;
+}
+
+#ghost-chatbot {
+    border: 1px solid #29243f !important;
+    border-radius: 18px !important;
+    background: rgba(14, 13, 26, .88) !important;
+    overflow: hidden !important;
+}
+
+#ghost-chatbot .message {
+    border-radius: 17px !important;
+}
+
+#ghost-message textarea {
+    background: #171528 !important;
+    color: #fff !important;
+    border: 1px solid #4b3a78 !important;
+    border-radius: 16px !important;
+}
+
+#ghost-message textarea:focus {
+    border-color: #9b72ff !important;
+    box-shadow: 0 0 0 1px #9b72ff55 !important;
+}
+
+.ghost-send button {
+    background: linear-gradient(115deg, #526dff, #963fff) !important;
+    color: #fff !important;
+    border: 0 !important;
+    border-radius: 15px !important;
+    font-weight: 700 !important;
+    min-height: 50px !important;
+}
+
+button.primary {
+    background: linear-gradient(115deg, #526dff, #963fff) !important;
+    border: none !important;
 }
 
 .ghost-welcome {
@@ -282,22 +399,19 @@ CSS = """
     text-align: center !important;
     padding: 22px 18px 30px !important;
 }
-
 .ghost-welcome h1 {
     color: #ffffff !important;
     font-size: 32px !important;
     font-weight: 750 !important;
     text-align: center !important;
 }
-
 .ghost-welcome p {
     color: #c8d5f5 !important;
     font-size: 16px !important;
     text-align: center !important;
 }
-
 .ghost-tagline {
-    color: #8ebcff;
+    color: #a78bfa;
     font-size: 17px;
     font-weight: 700;
     letter-spacing: 2px;
@@ -305,19 +419,16 @@ CSS = """
     margin-top: 12px;
     margin-bottom: 18px;
 }
-
 .ghost-planet {
     height: 125px;
     max-width: 430px;
     margin: 25px auto 15px;
     border-radius: 50% 50% 0 0;
-    background:
-        radial-gradient(ellipse at 50% 100%, #d9eaff 0%, #589cff 8%, #263e9b 27%, #111c50 53%, transparent 72%);
-    box-shadow: 0 -8px 35px #428cff88;
+    background: radial-gradient(ellipse at 50% 100%, #d9eaff 0%, #589cff 8%, #5634aa 27%, #111c50 53%, transparent 72%);
+    box-shadow: 0 -8px 35px #8b5cf688;
 }
-
 .ghost-start button {
-    background: linear-gradient(100deg, #1976ff, #783bff) !important;
+    background: linear-gradient(100deg, #526dff, #963fff) !important;
     color: white !important;
     border: none !important;
     border-radius: 16px !important;
@@ -325,47 +436,19 @@ CSS = """
     font-size: 18px !important;
     font-weight: bold !important;
 }
-
 .ghost-auth {
     max-width: 650px !important;
     margin: auto !important;
     padding: 20px !important;
-    background: #101a35 !important;
-    border: 1px solid #283b68 !important;
+    background: #10101f !important;
+    border: 1px solid #44346b !important;
     border-radius: 18px !important;
 }
-
-/* Discussion en plein écran : plus de cadre ni de grandes marges. */
-.gradio-container {
-    max-width: 100% !important;
-    padding-left: 4px !important;
-    padding-right: 4px !important;
-}
-
-.ghost-chat {
-    max-width: 100% !important;
-    width: 100% !important;
-    margin: 0 !important;
-    padding: 4px !important;
-    background: transparent !important;
-    border: none !important;
-    border-radius: 0 !important;
-}
-
-button.primary {
-    background: linear-gradient(100deg, #1976ff, #783bff) !important;
-    border: none !important;
-}
-
-/* Pied de page : on cache celui de Gradio et on affiche celui de GHOST. */
-footer {
-    display: none !important;
-}
-
+footer { display: none !important; }
 .ghost-footer {
     text-align: center;
-    color: #9eb4df;
-    font-size: 13px;
+    color: #8e89a8;
+    font-size: 12px;
     line-height: 1.6;
     padding: 8px 0 12px;
 }
@@ -519,60 +602,88 @@ def build_app():
             elem_classes=["ghost-chat"],
         ) as chat_box:
 
-            with gr.Row():
-                who = gr.Markdown("")
-                logout_button = gr.Button(
-                    "Se déconnecter",
+            # Barre supérieure : menu à gauche, identité Ghost au centre, paramètres à droite.
+            with gr.Row(elem_classes=["ghost-header"]):
+                menu_button = gr.Button(
+                    "☰",
                     size="sm",
-                    visible=accounts_on,
+                    elem_classes=["ghost-icon-btn"],
+                    scale=0,
+                    min_width=48,
+                )
+                with gr.Column(scale=8, min_width=100, elem_classes=["ghost-brand-wrap"]):
+                    gr.Markdown("**GHOST IA**", elem_classes=["ghost-brand"])
+                    gr.Markdown("Votre assistant intelligent", elem_classes=["ghost-subtitle"])
+                settings_button = gr.Button(
+                    "⚙️",
+                    size="sm",
+                    elem_classes=["ghost-icon-btn"],
+                    scale=0,
+                    min_width=48,
                 )
 
-            with gr.Row():
+            # Le menu contient l'historique et les actions de compte.
+            with gr.Column(visible=False, elem_classes=["ghost-menu"]) as menu_panel:
+                with gr.Row():
+                    gr.Markdown("### Menu GHOST", elem_classes=["ghost-menu-title"])
+                    close_menu_button = gr.Button("✕", size="sm", scale=0, min_width=42)
+                who = gr.Markdown("")
                 conv_dd = gr.Dropdown(
                     choices=[],
                     value=None,
-                    label="Mes discussions",
+                    label="Historique des discussions",
                     interactive=True,
                     visible=False,
-                    scale=4,
                 )
+                with gr.Row():
+                    new_button = gr.Button("＋ Nouvelle discussion", variant="primary")
+                    logout_button = gr.Button(
+                        "Se déconnecter",
+                        size="sm",
+                        visible=accounts_on,
+                    )
 
-                new_button = gr.Button(
-                    "➕ Nouvelle discussion",
-                    size="sm",
-                    scale=1,
+            # Les paramètres sont accessibles depuis l'icône en haut à droite.
+            with gr.Column(visible=False, elem_classes=["ghost-settings"]) as settings_panel:
+                with gr.Row():
+                    gr.Markdown("### ⚙️ Paramètres")
+                    close_settings_button = gr.Button("✕", size="sm", scale=0, min_width=42)
+                gr.Markdown(
+                    "Les réglages de ton compte et de GHOST seront regroupés ici. "
+                    "Pour le moment, cette section présente l'emplacement des futurs réglages."
                 )
+                gr.Markdown("**GHOST IA GN** · Créé en Guinée 🇬🇳")
 
             chatbot = gr.Chatbot(
                 type="messages",
                 height="72vh",
-                label="Conversation",
+                label="",
+                elem_id="ghost-chatbot",
             )
 
             save_status = gr.Markdown("")
 
             with gr.Row(equal_height=True):
                 message = gr.Textbox(
-                    placeholder="Écris ton message à GHOST IA...",
+                    placeholder="Écris ton message à GHOST...",
                     lines=2,
                     scale=5,
                     show_label=False,
                     container=True,
                     elem_id="ghost-message",
                 )
-
                 mic_button = gr.Button(
                     "🎤",
                     elem_id="ghost-mic",
                     scale=0,
-                    min_width=60,
+                    min_width=48,
                 )
-
                 send_button = gr.Button(
-                    "Envoyer",
+                    "➤",
                     variant="primary",
-                    scale=1,
-                    min_width=110,
+                    scale=0,
+                    min_width=58,
+                    elem_classes=["ghost-send"],
                 )
 
         # PIED DE PAGE
@@ -643,6 +754,11 @@ def build_app():
             inputs=[conv_dd, session],
             outputs=[conv_id, chatbot, save_status],
         )
+
+        menu_button.click(lambda: gr.update(visible=True), outputs=menu_panel)
+        close_menu_button.click(lambda: gr.update(visible=False), outputs=menu_panel)
+        settings_button.click(lambda: gr.update(visible=True), outputs=settings_panel)
+        close_settings_button.click(lambda: gr.update(visible=False), outputs=settings_panel)
 
         mic_button.click(None, js=MIC_JS)
 
